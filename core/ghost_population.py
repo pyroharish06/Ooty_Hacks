@@ -379,7 +379,7 @@ def run_ghost_population_analysis(
         pipe = Pipeline(
             [
                 ("scaler", StandardScaler()),
-                ("clf", LogisticRegression(C=1.0, max_iter=500)),
+                ("clf", LogisticRegression(max_iter=500)),
             ]
         )
         pipe.fit(X_cal[tr_idx], y_cal[tr_idx])
@@ -396,7 +396,7 @@ def run_ghost_population_analysis(
     final_model = Pipeline(
         [
             ("scaler", StandardScaler()),
-            ("clf", LogisticRegression(C=1.0, max_iter=500)),
+            ("clf", LogisticRegression(max_iter=500)),
         ]
     )
     final_model.fit(X_cal, y_cal)

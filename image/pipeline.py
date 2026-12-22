@@ -102,15 +102,8 @@ def analyze_image(
         infer_bgr, conf_threshold=conf, iou_threshold=iou
     )
 
-    annotated_bgr = draw_detections(
-        bgr,
-        detections,
-        is_ir_or_dark=bool(quality.is_dark or quality.is_grayscale_or_ir_like),
-    )
-    ann_path = settings.uploads_dir / "annotated" / f"{obs_id}_annotated.jpg"
-    save_image_bgr(annotated_bgr, ann_path)
-
     candidates, id_status = identify_species_candidates(detections, detector.model_name)
+    display_labels: dict[int, str] = {}
 
     # Zero-shot 88-taxon wildlife candidate ranking (covers lion, tiger, leopard, deer,
     # reptiles, amphibians, insects, etc. that COCO YOLO cannot name)
@@ -121,25 +114,46 @@ def analyze_image(
         has_visual_content = quality.contrast_std >= 10.0
         if (detections or has_visual_content) and clf.load():
             if detections:
-                d0 = detections[0]
                 h, w = bgr.shape[:2]
-                pad_x = max(8, int(0.06 * d0.box.width))
-                pad_y = max(8, int(0.06 * d0.box.height))
-                cx1 = max(0, int(d0.box.x1) - pad_x)
-                cy1 = max(0, int(d0.box.y1) - pad_y)
-                cx2 = min(w, int(d0.box.x2) + pad_x)
-                cy2 = min(h, int(d0.box.y2) + pad_y)
-                crop = infer_bgr[cy1:cy2, cx1:cx2] if (cx2 > cx1 and cy2 > cy1) else infer_bgr
+                all_top_clip = []
+                for idx, det in enumerate(detections[:6]):
+                    pad_x = max(8, int(0.06 * det.box.width))
+                    pad_y = max(8, int(0.06 * det.box.height))
+                    cx1 = max(0, int(det.box.x1) - pad_x)
+                    cy1 = max(0, int(det.box.y1) - pad_y)
+                    cx2 = min(w, int(det.box.x2) + pad_x)
+                    cy2 = min(h, int(det.box.y2) + pad_y)
+                    crop = infer_bgr[cy1:cy2, cx1:cx2] if (cx2 > cx1 and cy2 > cy1) else infer_bgr
+                    region_cands = clf.rank_candidates(crop, top_k=5)
+                    if region_cands:
+                        top_c = region_cands[0]
+                        display_labels[det.region_id] = f"{top_c.common_name}? [CLIP]"
+                        det.notes = (
+                            f"Provisional CLIP candidate: {top_c.common_name} "
+                            f"(cosine_sim={top_c.raw_score:.3f}, raw COCO region='{det.label}'). "
+                            "Not a calibrated probability or guaranteed unique individual."
+                        )
+                        if idx == 0:
+                            all_top_clip = region_cands
+                if all_top_clip:
+                    candidates = all_top_clip + candidates
             else:
-                crop = infer_bgr
-            clip_candidates = clf.rank_candidates(crop, top_k=5)
-            if clip_candidates:
-                if detections or (clip_candidates[0].raw_score or 0.0) >= 0.25:
+                clip_candidates = clf.rank_candidates(infer_bgr, top_k=5)
+                if clip_candidates and (clip_candidates[0].raw_score or 0.0) >= 0.25:
                     candidates = clip_candidates + candidates
                     if id_status == IdentificationStatus.NO_ANIMAL_DETECTED.value:
                         id_status = IdentificationStatus.UNKNOWN.value
     except Exception:
         pass
+
+    annotated_bgr = draw_detections(
+        bgr,
+        detections,
+        is_ir_or_dark=bool(quality.is_dark or quality.is_grayscale_or_ir_like),
+        display_labels=display_labels,
+    )
+    ann_path = settings.uploads_dir / "annotated" / f"{obs_id}_annotated.jpg"
+    save_image_bgr(annotated_bgr, ann_path)
 
     authenticity = screen_image_authenticity(image_bytes, bgr, quality)
 

@@ -217,11 +217,16 @@ def render_photo(storage: DatabaseStorage) -> None:
         rows = []
         for d in result.detections:
             interp = interpret_detector_score(d.score)
+            shown_label = (
+                d.notes.split("Provisional CLIP candidate: ")[1].split(" (cosine_sim=")[0] + " (provisional)"
+                if "Provisional CLIP candidate: " in d.notes
+                else f"wildlife ({d.label})"
+            )
             rows.append(
                 {
                     "Region": f"#{d.region_id}",
-                    "Coarse Class": d.label,
-                    "Score": f"{d.score:.3f}",
+                    "Wildlife Label": shown_label,
+                    "Detector Score": f"{d.score:.3f}",
                     "Interpretation": interp["band"],
                     "Box (x1,y1,x2,y2)": f"({d.box.x1:.0f}, {d.box.y1:.0f}, {d.box.x2:.0f}, {d.box.y2:.0f})",
                     "Edge/Partial": "Yes" if d.is_partial_or_edge else "No",

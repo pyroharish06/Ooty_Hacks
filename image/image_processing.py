@@ -112,6 +112,7 @@ def draw_detections(
     bgr: np.ndarray,
     detections: List[AnimalDetection],
     is_ir_or_dark: bool = False,
+    display_labels: dict[int, str] | None = None,
 ) -> np.ndarray:
     """Draw clean, color-coded bounding boxes and honest coarse-region labels on an image copy."""
     canvas = bgr.copy()
@@ -130,8 +131,11 @@ def draw_detections(
         cv2.rectangle(canvas, (x1, y1), (x2, y2), color, thickness)
 
         edge_tag = " [edge]" if det.is_partial_or_edge else ""
-        if is_uncertain:
-            text = f"#{det.region_id} wildlife? [COCO:{det.label} {det.score:.2f}]{edge_tag}"
+        override = display_labels.get(det.region_id) if display_labels else None
+        if override:
+            text = f"#{det.region_id} {override} ({det.score:.2f}){edge_tag}"
+        elif is_uncertain:
+            text = f"#{det.region_id} wildlife? ({det.score:.2f}){edge_tag}"
         else:
             text = f"#{det.region_id} animal [COCO:{det.label} {det.score:.2f}]{edge_tag}"
         (tw, th), baseline = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, font_scale, 1)
