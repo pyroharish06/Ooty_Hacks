@@ -35,11 +35,17 @@ def assess_image_quality(bgr: np.ndarray) -> ImageQualityReport:
     contrast_std = float(np.std(gray))
     blur_var = float(cv2.Laplacian(gray, cv2.CV_64F).var())
 
-    # Detect grayscale or near-monochrome / IR camera trap images
+    # Detect grayscale OR monochrome-tinted (e.g., green-tinted night-vision / IR) camera-trap images
     b, g, r = cv2.split(bgr)
-    diff_rg = float(np.mean(np.abs(r.astype(np.float32) - g.astype(np.float32))))
-    diff_rb = float(np.mean(np.abs(r.astype(np.float32) - b.astype(np.float32))))
-    is_ir_like = (diff_rg < 6.0 and diff_rb < 6.0)
+    rg_diff = r.astype(np.float32) - g.astype(np.float32)
+    rb_diff = r.astype(np.float32) - b.astype(np.float32)
+    diff_rg = float(np.mean(np.abs(rg_diff)))
+    diff_rb = float(np.mean(np.abs(rb_diff)))
+    std_rg = float(np.std(rg_diff))
+    std_rb = float(np.std(rb_diff))
+    is_pure_gray = diff_rg < 6.0 and diff_rb < 6.0
+    is_tinted_ir = std_rg < 12.0 and std_rb < 12.0 and brightness_mean < 120.0
+    is_ir_like = is_pure_gray or is_tinted_ir
 
     is_dark = brightness_mean < 65.0
     is_blurry = blur_var < 60.0
@@ -50,7 +56,11 @@ def assess_image_quality(bgr: np.ndarray) -> ImageQualityReport:
     if is_blurry:
         warnings.append(f"Low sharpness score (Laplacian var={blur_var:.1f}). Details may be obscured.")
     if is_ir_like:
-        warnings.append("Monochrome/IR-like image detected. Color-based species cues are unavailable.")
+        warnings.append(
+            "Monochrome or tinted night-vision/IR-like image detected. Color cues are unreliable "
+            "and COCO detectors frequently confuse wild quadrupeds (e.g., lions, tigers, deer) "
+            "with domestic classes (cow, horse, dog)."
+        )
     if w < 320 or h < 320:
         warnings.append(f"Low resolution ({w}x{h}px). Small animals may be missed.")
 
@@ -98,8 +108,12 @@ def enhance_image_conservatively(
     return out, applied
 
 
-def draw_detections(bgr: np.ndarray, detections: List[AnimalDetection]) -> np.ndarray:
-    """Draw clean, color-coded bounding boxes and region labels on an image copy."""
+def draw_detections(
+    bgr: np.ndarray,
+    detections: List[AnimalDetection],
+    is_ir_or_dark: bool = False,
+) -> np.ndarray:
+    """Draw clean, color-coded bounding boxes and honest coarse-region labels on an image copy."""
     canvas = bgr.copy()
     h, w = canvas.shape[:2]
     thickness = max(2, int(round(min(w, h) / 300)))
@@ -111,11 +125,15 @@ def draw_detections(bgr: np.ndarray, detections: List[AnimalDetection]) -> np.nd
         x2 = int(max(0, min(w - 1, round(det.box.x2))))
         y2 = int(max(0, min(h - 1, round(det.box.y2))))
 
-        color = (46, 204, 113) if det.score >= 0.50 else (0, 191, 255)
+        is_uncertain = det.score < 0.70 or is_ir_or_dark
+        color = (0, 191, 255) if is_uncertain else (46, 204, 113)
         cv2.rectangle(canvas, (x1, y1), (x2, y2), color, thickness)
 
         edge_tag = " [edge]" if det.is_partial_or_edge else ""
-        text = f"#{det.region_id} {det.label} ({det.score:.2f}){edge_tag}"
+        if is_uncertain:
+            text = f"#{det.region_id} wildlife? [COCO:{det.label} {det.score:.2f}]{edge_tag}"
+        else:
+            text = f"#{det.region_id} animal [COCO:{det.label} {det.score:.2f}]{edge_tag}"
         (tw, th), baseline = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, font_scale, 1)
         ty = y1 - 8 if y1 - th - 10 > 0 else y1 + th + 10
         cv2.rectangle(

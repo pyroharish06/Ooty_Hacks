@@ -100,6 +100,13 @@ class Settings:
     detection_iou_threshold: float = float(os.getenv("WILDWATCH_DETECTION_IOU_THRESHOLD", "0.45"))
     detection_input_size: int = int(os.getenv("WILDWATCH_INPUT_SIZE", "640"))
 
+    # Zero-shot wildlife candidate classifier (CLIP ViT-B/32 INT8 ONNX, MIT license)
+    clip_vision_model_filename: str = "clip_vision_int8.onnx"
+    clip_vision_model_url: str = (
+        "https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/onnx/vision_model_int8.onnx"
+    )
+    wildlife_catalog_filename: str = "wildlife_clip_catalog.npz"
+
     # Audio event model (optional YAMNet ONNX + class map)
     yamnet_model_filename: str = "yamnet.onnx"
     yamnet_labels_filename: str = "yamnet_class_map.csv"
@@ -143,6 +150,14 @@ class Settings:
     @property
     def yamnet_labels_path(self) -> Path:
         return self.models_dir / self.yamnet_labels_filename
+
+    @property
+    def clip_vision_model_path(self) -> Path:
+        return self.models_dir / self.clip_vision_model_filename
+
+    @property
+    def wildlife_catalog_path(self) -> Path:
+        return self.data_dir / self.wildlife_catalog_filename
 
     def ensure_directories(self) -> None:
         self.data_dir.mkdir(parents=True, exist_ok=True)

@@ -13,6 +13,7 @@ from dashboard.alerts import render_alerts
 from dashboard.audio import render_audio
 from dashboard.biodiversity import render_biodiversity
 from dashboard.combined import render_combined
+from dashboard.ghost_population import render_ghost_population
 from dashboard.history import render_history
 from dashboard.home import render_home
 from dashboard.photo import render_photo
@@ -25,6 +26,7 @@ PAGES = (
     "Photo Analysis",
     "Audio Analysis",
     "Combined Photo + Audio",
+    "Ghost Population (Bonus Mission)",
     "Biodiversity Monitoring",
     "Observation History",
     "Unknown Species & Pattern Discovery",
@@ -66,6 +68,8 @@ def main() -> None:
         render_audio(storage)
     elif page == "Combined Photo + Audio":
         render_combined(storage)
+    elif page == "Ghost Population (Bonus Mission)":
+        render_ghost_population()
     elif page == "Biodiversity Monitoring":
         render_biodiversity(storage)
     elif page == "Observation History":

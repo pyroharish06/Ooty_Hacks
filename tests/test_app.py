@@ -30,4 +30,4 @@ def test_ecological_context_unknown_does_not_hallucinate():
 def test_app_module_imports_cleanly():
     import app
 
-    assert len(app.PAGES) == 10
+    assert len(app.PAGES) == 11
