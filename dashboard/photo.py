@@ -174,7 +174,21 @@ def render_photo(storage: DatabaseStorage) -> None:
     clip_cands = [c for c in result.species_candidates if c.score_type == "clip_cosine_similarity"]
 
     if clip_cands:
-        st.subheader("Provisional Wildlife Candidates (88-Taxon CLIP Zero-Shot)")
+        top_sim = clip_cands[0].raw_score or 0.0
+        second_sim = clip_cands[1].raw_score if len(clip_cands) > 1 and clip_cands[1].raw_score is not None else 0.0
+        margin = top_sim - second_sim
+        is_ambiguous = top_sim < 0.30 or margin < 0.025
+
+        if is_ambiguous:
+            st.subheader("Provisional Wildlife Candidates (Ambiguous — Low Margin)")
+            st.info(
+                f"Top candidate scores are nearly tied (`top1={top_sim:.3f}`, `margin={margin:.3f}`), "
+                "so the system **abstained** from putting a guessed animal name on the bounding box "
+                "and labeled the region **`UNKNOWN WILDLIFE`**."
+            )
+        else:
+            st.subheader("Provisional Wildlife Candidates (88-Taxon CLIP Zero-Shot)")
+
         cand_df = pd.DataFrame(
             [
                 {
@@ -190,8 +204,8 @@ def render_photo(storage: DatabaseStorage) -> None:
         st.dataframe(cand_df, use_container_width=True, hide_index=True)
         st.caption(
             "CLIP cosine similarity ranks visual-text similarity across 88 common global & Indian wildlife taxa "
-            "(it is **NOT** a calibrated probability). The YOLO bounding box above only localizes the animal "
-            "using 10 coarse COCO classes—use the candidate table above for species-level cues."
+            "(it is **NOT** a calibrated probability). The YOLO bounding box above localizes the animal "
+            "and abstains from naming it whenever the visual evidence is ambiguous."
         )
     elif result.detections and any(
         d.label in {"cow", "horse", "sheep", "dog", "cat", "bear"} for d in result.detections
@@ -217,11 +231,12 @@ def render_photo(storage: DatabaseStorage) -> None:
         rows = []
         for d in result.detections:
             interp = interpret_detector_score(d.score)
-            shown_label = (
-                d.notes.split("Provisional CLIP candidate: ")[1].split(" (cosine_sim=")[0] + " (provisional)"
-                if "Provisional CLIP candidate: " in d.notes
-                else f"wildlife ({d.label})"
-            )
+            if "Abstained:" in d.notes:
+                shown_label = "UNKNOWN WILDLIFE (ambiguous)"
+            elif "Provisional CLIP candidate: " in d.notes:
+                shown_label = d.notes.split("Provisional CLIP candidate: ")[1].split(" (cosine_sim=")[0] + " (provisional)"
+            else:
+                shown_label = "UNKNOWN WILDLIFE"
             rows.append(
                 {
                     "Region": f"#{d.region_id}",

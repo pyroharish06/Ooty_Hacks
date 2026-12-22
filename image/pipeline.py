@@ -127,12 +127,25 @@ def analyze_image(
                     region_cands = clf.rank_candidates(crop, top_k=5)
                     if region_cands:
                         top_c = region_cands[0]
-                        display_labels[det.region_id] = f"{top_c.common_name}? [CLIP]"
-                        det.notes = (
-                            f"Provisional CLIP candidate: {top_c.common_name} "
-                            f"(cosine_sim={top_c.raw_score:.3f}, raw COCO region='{det.label}'). "
-                            "Not a calibrated probability or guaranteed unique individual."
-                        )
+                        second_sim = region_cands[1].raw_score if len(region_cands) > 1 and region_cands[1].raw_score is not None else 0.0
+                        top_sim = top_c.raw_score if top_c.raw_score is not None else 0.0
+                        margin = top_sim - second_sim
+                        is_confident_clip = top_sim >= 0.30 and margin >= 0.025
+
+                        if is_confident_clip:
+                            display_labels[det.region_id] = f"{top_c.common_name}? [CLIP]"
+                            det.notes = (
+                                f"Provisional CLIP candidate: {top_c.common_name} "
+                                f"(cosine_sim={top_sim:.3f}, margin={margin:.3f}, raw COCO='{det.label}'). "
+                                "Not a calibrated probability or guaranteed unique individual."
+                            )
+                        else:
+                            display_labels[det.region_id] = "UNKNOWN WILDLIFE"
+                            det.notes = (
+                                f"Abstained: CLIP top candidates are ambiguous "
+                                f"(top='{top_c.common_name}' {top_sim:.3f}, margin={margin:.3f}; "
+                                f"raw COCO='{det.label}'). Not forcing an unreliable label."
+                            )
                         if idx == 0:
                             all_top_clip = region_cands
                 if all_top_clip:
