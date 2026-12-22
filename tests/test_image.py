@@ -90,3 +90,25 @@ def test_real_onnx_detector_inference_runs():
     assert res.identification_status == IdentificationStatus.NO_ANIMAL_DETECTED.value
     assert res.authenticity is not None
     assert res.quality is not None
+
+
+def test_green_tinted_ir_camera_trap_detected():
+    # Simulate green-tinted night-vision camera trap frame (B=64, G=73, R=57)
+    ir_frame = np.zeros((240, 320, 3), dtype=np.uint8)
+    ir_frame[:, :, 0] = 64
+    ir_frame[:, :, 1] = 73
+    ir_frame[:, :, 2] = 57
+    quality = assess_image_quality(ir_frame)
+    assert quality.is_grayscale_or_ir_like is True
+    assert any("COCO" in w for w in quality.warnings)
+
+
+def test_coco_quadruped_candidate_warns_about_missing_wild_classes():
+    from core.contracts import AnimalDetection, BoundingBox
+    from image.species_identification import identify_species_candidates
+
+    det = AnimalDetection(1, 19, "cow", 0.51, BoundingBox(10, 10, 200, 180))
+    cands, status = identify_species_candidates([det], "yolov8n.onnx")
+    assert status == IdentificationStatus.UNKNOWN.value
+    assert "Unidentified wildlife" in cands[0].common_name
+    assert "lion" in cands[0].evidence.lower()

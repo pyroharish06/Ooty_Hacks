@@ -102,7 +102,11 @@ def analyze_image(
         infer_bgr, conf_threshold=conf, iou_threshold=iou
     )
 
-    annotated_bgr = draw_detections(bgr, detections)
+    annotated_bgr = draw_detections(
+        bgr,
+        detections,
+        is_ir_or_dark=bool(quality.is_dark or quality.is_grayscale_or_ir_like),
+    )
     ann_path = settings.uploads_dir / "annotated" / f"{obs_id}_annotated.jpg"
     save_image_bgr(annotated_bgr, ann_path)
 

@@ -43,14 +43,26 @@ def identify_species_candidates(
         grouped_scores.setdefault(d.label, []).append(d.score)
 
     counts = Counter(d.label for d in detections)
+    quadruped_coco = {"cow", "horse", "sheep", "dog", "cat", "bear"}
     candidates: List[SpeciesCandidate] = []
     for label, count in counts.most_common():
         best_score = max(grouped_scores[label])
         sci_group, rank = COARSE_SCIENTIFIC_GROUP.get(label, (None, "coarse_group"))
         hint = COCO_CLASS_TAXONOMY_HINT.get(label, label)
+        extra_note = (
+            " NOTE: COCO does not include wild species such as lion, tiger, leopard, deer, "
+            "wolf, or fox—large quadrupeds are frequently mapped to 'cow', 'horse', 'dog', or 'cat'."
+            if label in quadruped_coco
+            else ""
+        )
+        common_text = (
+            f"Unidentified wildlife (nearest COCO class: '{label}')"
+            if label in quadruped_coco and best_score < 0.75
+            else f"{label.title()} (unspecified species)"
+        )
         candidates.append(
             SpeciesCandidate(
-                common_name=f"{label.title()} (unspecified species)",
+                common_name=common_text,
                 scientific_name=sci_group,
                 taxonomic_rank=rank,
                 raw_score=round(best_score, 4),
@@ -59,7 +71,7 @@ def identify_species_candidates(
                 evidence=(
                     f"{count} region(s) detected as coarse COCO class '{label}' ({hint}). "
                     "Fine-grained species classifier (e.g., BioCLIP) is not installed; "
-                    "exact species cannot be assigned."
+                    f"exact species cannot be assigned.{extra_note}"
                 ),
                 is_calibrated_probability=False,
             )
