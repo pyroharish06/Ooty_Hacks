@@ -1,0 +1,92 @@
+"""Tests for image preprocessing, enhancement, authenticity screening, and real ONNX detection."""
+
+from io import BytesIO
+
+import cv2
+import numpy as np
+from PIL import Image, PngImagePlugin
+
+from core.contracts import AuthenticityCategory, IdentificationStatus
+from core.preprocessing import validate_upload
+from image.animal_detection import get_detector
+from image.authenticity import screen_image_authenticity
+from image.image_processing import (
+    assess_image_quality,
+    enhance_image_conservatively,
+    extract_visual_feature_vector,
+    load_image_bgr,
+)
+from image.pipeline import analyze_image
+
+
+def _make_jpeg_bytes(arr: np.ndarray) -> bytes:
+    rgb = cv2.cvtColor(arr, cv2.COLOR_BGR2RGB)
+    buf = BytesIO()
+    Image.fromarray(rgb).save(buf, format="JPEG")
+    return buf.getvalue()
+
+
+def test_image_upload_validation():
+    ok, _ = validate_upload("photo.jpg", b"abc", (".jpg", ".jpeg", ".png", ".webp"))
+    assert ok
+    ok, msg = validate_upload("script.exe", b"abc", (".jpg", ".jpeg", ".png", ".webp"))
+    assert not ok
+    assert "Unsupported" in msg
+    ok, msg = validate_upload("empty.png", b"", (".jpg", ".jpeg", ".png", ".webp"))
+    assert not ok
+
+
+def test_quality_and_conservative_enhancement_dark_image():
+    dark = np.full((240, 320, 3), 25, dtype=np.uint8)
+    quality = assess_image_quality(dark)
+    assert quality.is_dark is True
+    assert quality.is_grayscale_or_ir_like is True
+    enhanced, applied = enhance_image_conservatively(dark, quality)
+    assert len(applied) >= 1
+    assert float(np.mean(enhanced)) > float(np.mean(dark))
+
+
+def test_authenticity_never_rejects_ir_night_images():
+    night = np.full((240, 320, 3), 30, dtype=np.uint8)
+    img_bytes = _make_jpeg_bytes(night)
+    bgr, _, _ = load_image_bgr(img_bytes)
+    quality = assess_image_quality(bgr)
+    auth = screen_image_authenticity(img_bytes, bgr, quality)
+    assert auth.screening_mode == "EXPERIMENTAL"
+    assert auth.should_count_as_verified_observation is True
+    assert auth.status != AuthenticityCategory.ILLUSTRATION.value
+
+
+def test_authenticity_flags_ai_metadata_marker():
+    img = Image.new("RGB", (256, 256), color=(120, 150, 90))
+    meta = PngImagePlugin.PngInfo()
+    meta.add_text("Software", "Stable Diffusion v1.5")
+    buf = BytesIO()
+    img.save(buf, format="PNG", pnginfo=meta)
+    png_bytes = buf.getvalue()
+    bgr, _, _ = load_image_bgr(png_bytes)
+    quality = assess_image_quality(bgr)
+    auth = screen_image_authenticity(png_bytes, bgr, quality)
+    assert auth.status == AuthenticityCategory.POSSIBLY_AI.value
+    assert auth.requires_manual_review is True
+    assert auth.should_count_as_verified_observation is False
+
+
+def test_feature_vector_normalized():
+    img = np.random.randint(0, 255, (200, 200, 3), dtype=np.uint8)
+    vec = extract_visual_feature_vector(img)
+    assert len(vec) == 36
+    assert abs(float(np.linalg.norm(vec)) - 1.0) < 1e-3
+
+
+def test_real_onnx_detector_inference_runs():
+    detector = get_detector()
+    assert detector.load() is True, f"ONNX model should be loaded: {detector.status_message}"
+    blank = np.full((480, 640, 3), 120, dtype=np.uint8)
+    img_bytes = _make_jpeg_bytes(blank)
+    res = analyze_image("blank_frame.jpg", img_bytes, conf_threshold=0.25)
+    assert res.model_status == "READY"
+    assert res.detected_regions_count == 0
+    assert res.identification_status == IdentificationStatus.NO_ANIMAL_DETECTED.value
+    assert res.authenticity is not None
+    assert res.quality is not None

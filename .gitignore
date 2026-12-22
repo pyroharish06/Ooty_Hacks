@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment & Secrets
+.env
+.env.local
+.streamlit/secrets.toml
+
+# Data & runtime artifacts (keep READMEs)
+data/*.db
+data/*.sqlite
+data/*.sqlite3
+data/uploads/
+data/cache/
+data/samples/
+!data/README.md
+
+# Large model weights (download via setup script)
+models/*.onnx
+models/*.tflite
+models/*.pt
+models/*.pth
+models/*.bin
+models/*.safetensors
+models/*.csv
+!models/README.md
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

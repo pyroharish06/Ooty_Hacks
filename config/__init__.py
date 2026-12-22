@@ -1,0 +1,1 @@
+"""WILDWATCH AI configuration package."""

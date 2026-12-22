@@ -1,0 +1,22 @@
+# Core UI & Runtime
+streamlit>=1.38.0
+python-dotenv>=1.0.1
+requests>=2.31.0
+
+# CPU-only ML & Computer Vision (no PyTorch required)
+onnxruntime>=1.18.0
+opencv-python-headless>=4.9.0
+pillow>=10.3.0
+numpy>=1.26.0
+
+# Audio Processing & Scientific Computing
+scipy>=1.12.0
+soundfile>=0.12.1
+scikit-learn>=1.4.0
+
+# Visualization & Data
+pandas>=2.2.0
+matplotlib>=3.8.0
+
+# Testing
+pytest>=8.0.0
