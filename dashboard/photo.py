@@ -171,22 +171,8 @@ def render_photo(storage: DatabaseStorage) -> None:
         f"{result.detections[0].score:.2f}" if result.detections else "N/A",
     )
 
-    # Prominent honesty warning for COCO quadruped mislabels (e.g., lions/tigers/deer -> cow/horse)
-    if result.detections and any(
-        d.label in {"cow", "horse", "sheep", "dog", "cat", "bear"} for d in result.detections
-    ):
-        is_night = bool(result.quality and (result.quality.is_dark or result.quality.is_grayscale_or_ir_like))
-        low_conf = result.detections[0].score < 0.75
-        if is_night or low_conf:
-            st.warning(
-                "**Out-of-Class Wildlife Warning:** The bundled COCO detector only knows 10 coarse animal "
-                "labels (`bird`, `cat`, `dog`, `horse`, `sheep`, `cow`, `elephant`, `bear`, `zebra`, `giraffe`). "
-                "It does **not** have classes for `lion`, `tiger`, `leopard`, `deer`, `wolf`, or `fox`. "
-                "On night/IR or partial views, wild quadrupeds are often boxed as **`cow`**, **`horse`**, or **`dog`**. "
-                "Treat this box strictly as an **unidentified wildlife region**."
-            )
-
     clip_cands = [c for c in result.species_candidates if c.score_type == "clip_cosine_similarity"]
+
     if clip_cands:
         st.subheader("Provisional Wildlife Candidates (88-Taxon CLIP Zero-Shot)")
         cand_df = pd.DataFrame(
@@ -203,9 +189,22 @@ def render_photo(storage: DatabaseStorage) -> None:
         )
         st.dataframe(cand_df, use_container_width=True, hide_index=True)
         st.caption(
-            "CLIP cosine similarity is a visual-text ranking score across 88 common global & Indian wildlife taxa — "
-            "it is **NOT** a calibrated probability. Verify uncertain, nocturnal, or IR sightings with an expert."
+            "CLIP cosine similarity ranks visual-text similarity across 88 common global & Indian wildlife taxa "
+            "(it is **NOT** a calibrated probability). The YOLO bounding box above only localizes the animal "
+            "using 10 coarse COCO classes—use the candidate table above for species-level cues."
         )
+    elif result.detections and any(
+        d.label in {"cow", "horse", "sheep", "dog", "cat", "bear"} for d in result.detections
+    ):
+        is_night = bool(result.quality and (result.quality.is_dark or result.quality.is_grayscale_or_ir_like))
+        low_conf = result.detections[0].score < 0.75
+        if is_night or low_conf:
+            st.warning(
+                "**Out-of-Class Wildlife Warning:** The coarse COCO detector only knows 10 animal "
+                "labels (`bird`, `cat`, `dog`, `horse`, `sheep`, `cow`, `elephant`, `bear`, `zebra`, `giraffe`) "
+                "and the 88-taxon CLIP classifier is not loaded. Wild quadrupeds (e.g., lion, tiger, leopard, deer) "
+                "may be boxed as `cow`/`horse`/`dog`. Treat this box as an **unidentified wildlife region**."
+            )
 
     if result.authenticity:
         if result.authenticity.requires_manual_review:
