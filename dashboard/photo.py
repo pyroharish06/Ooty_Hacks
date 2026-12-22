@@ -186,6 +186,27 @@ def render_photo(storage: DatabaseStorage) -> None:
                 "Treat this box strictly as an **unidentified wildlife region**."
             )
 
+    clip_cands = [c for c in result.species_candidates if c.score_type == "clip_cosine_similarity"]
+    if clip_cands:
+        st.subheader("Provisional Wildlife Candidates (88-Taxon CLIP Zero-Shot)")
+        cand_df = pd.DataFrame(
+            [
+                {
+                    "Rank": i + 1,
+                    "Candidate Animal": c.common_name,
+                    "Scientific Group": c.scientific_name or "N/A",
+                    "Group": c.taxonomic_rank.replace("wildlife_candidate (", "").rstrip(")"),
+                    "CLIP Cosine Sim": f"{c.raw_score:.3f}" if c.raw_score is not None else "n/a",
+                }
+                for i, c in enumerate(clip_cands)
+            ]
+        )
+        st.dataframe(cand_df, use_container_width=True, hide_index=True)
+        st.caption(
+            "CLIP cosine similarity is a visual-text ranking score across 88 common global & Indian wildlife taxa — "
+            "it is **NOT** a calibrated probability. Verify uncertain, nocturnal, or IR sightings with an expert."
+        )
+
     if result.authenticity:
         if result.authenticity.requires_manual_review:
             st.warning(f"**Authenticity Screening ({result.authenticity.screening_mode}):** {result.authenticity.status} — {result.authenticity.reason}")

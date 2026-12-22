@@ -9,6 +9,7 @@ from adaption.client import AdaptionClient
 from audio.bird_identification import get_birdnet_status
 from config.settings import settings
 from image.animal_detection import MODEL_LICENSE_NOTE, get_detector
+from image.wildlife_classifier import get_wildlife_classifier
 
 
 def render_about() -> None:
@@ -29,6 +30,8 @@ def render_about() -> None:
     st.subheader("Live Runtime Diagnostics")
     det = get_detector()
     det_ready = det.load()
+    clf = get_wildlife_classifier()
+    clf.load()
     adapt = AdaptionClient().get_status()
     birdnet = get_birdnet_status()
 
@@ -43,6 +46,7 @@ def render_about() -> None:
                 "backend": "ONNX Runtime CPU (no PyTorch required)",
                 "license": MODEL_LICENSE_NOTE,
             },
+            "wildlife_classifier": clf.get_info(),
             "audio_engine": {
                 "dsp_backend": "SciPy STFT/Welch + SoundFile (READY)",
                 "yamnet_onnx_installed": settings.yamnet_model_path.exists(),

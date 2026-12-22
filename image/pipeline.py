@@ -111,6 +111,36 @@ def analyze_image(
     save_image_bgr(annotated_bgr, ann_path)
 
     candidates, id_status = identify_species_candidates(detections, detector.model_name)
+
+    # Zero-shot 88-taxon wildlife candidate ranking (covers lion, tiger, leopard, deer,
+    # reptiles, amphibians, insects, etc. that COCO YOLO cannot name)
+    try:
+        from image.wildlife_classifier import get_wildlife_classifier
+
+        clf = get_wildlife_classifier()
+        has_visual_content = quality.contrast_std >= 10.0
+        if (detections or has_visual_content) and clf.load():
+            if detections:
+                d0 = detections[0]
+                h, w = bgr.shape[:2]
+                pad_x = max(8, int(0.06 * d0.box.width))
+                pad_y = max(8, int(0.06 * d0.box.height))
+                cx1 = max(0, int(d0.box.x1) - pad_x)
+                cy1 = max(0, int(d0.box.y1) - pad_y)
+                cx2 = min(w, int(d0.box.x2) + pad_x)
+                cy2 = min(h, int(d0.box.y2) + pad_y)
+                crop = infer_bgr[cy1:cy2, cx1:cx2] if (cx2 > cx1 and cy2 > cy1) else infer_bgr
+            else:
+                crop = infer_bgr
+            clip_candidates = clf.rank_candidates(crop, top_k=5)
+            if clip_candidates:
+                if detections or (clip_candidates[0].raw_score or 0.0) >= 0.25:
+                    candidates = clip_candidates + candidates
+                    if id_status == IdentificationStatus.NO_ANIMAL_DETECTED.value:
+                        id_status = IdentificationStatus.UNKNOWN.value
+    except Exception:
+        pass
+
     authenticity = screen_image_authenticity(image_bytes, bgr, quality)
 
     top_label = detections[0].label if detections else None

@@ -112,3 +112,15 @@ def test_coco_quadruped_candidate_warns_about_missing_wild_classes():
     assert status == IdentificationStatus.UNKNOWN.value
     assert "Unidentified wildlife" in cands[0].common_name
     assert "lion" in cands[0].evidence.lower()
+
+
+def test_clip_wildlife_classifier_runs():
+    from image.wildlife_classifier import get_wildlife_classifier
+
+    clf = get_wildlife_classifier()
+    assert clf.load() is True, f"CLIP model should load: {clf.status_message}"
+    sample = np.full((224, 224, 3), 100, dtype=np.uint8)
+    cands = clf.rank_candidates(sample, top_k=5)
+    assert len(cands) == 5
+    assert all(c.score_type == "clip_cosine_similarity" for c in cands)
+    assert all(c.is_calibrated_probability is False for c in cands)
