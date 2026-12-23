@@ -26,6 +26,12 @@ def fuse_modalities(
     )
     if aligned is False:
         comparison.conflicting_signals.append(align_msg)
+        if comparison.status == "MATCHING":
+            comparison.status = "POSSIBLE MATCH"
+            comparison.explanation += (
+                " However, supplied photo and audio timestamps exceed the alignment window, "
+                "so status is tempered to POSSIBLE MATCH."
+            )
     elif aligned is True:
         comparison.matching_signals.append(align_msg)
     else:

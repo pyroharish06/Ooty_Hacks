@@ -87,11 +87,36 @@ def _local_research_synthesis(payload: Dict[str, Any], status: str, error: Optio
     }
 
 
+def _encode_thumbnail_data_url(image_path: Optional[str], max_dim: int = 512) -> Optional[str]:
+    """Encode a downscaled JPEG thumbnail for supported Adaption VLM models."""
+    if not image_path:
+        return None
+    try:
+        import base64
+        from io import BytesIO
+        from pathlib import Path
+        from PIL import Image
+
+        p = Path(image_path)
+        if not p.exists():
+            return None
+        with Image.open(p) as im:
+            rgb = im.convert("RGB")
+            rgb.thumbnail((max_dim, max_dim))
+            buf = BytesIO()
+            rgb.save(buf, format="JPEG", quality=82)
+        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        return f"data:image/jpeg;base64,{b64}"
+    except Exception:
+        return None
+
+
 def call_adaption_responses_api(
     payload: Dict[str, Any],
     client: Optional[AdaptionClient] = None,
+    image_path: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Send structured biodiversity evidence to Adaption Labs Responses API if configured."""
+    """Send structured biodiversity evidence (and optional accepted photo) to Adaption Labs Responses API."""
     cli = client or AdaptionClient()
     if not cli.is_configured:
         return _local_research_synthesis(payload, status="OFFLINE_NO_API_KEY")
@@ -101,10 +126,25 @@ def call_adaption_responses_api(
         "Authorization": f"Bearer {cli._api_key}",
         "Content-Type": "application/json",
     }
+    text_input = f"INPUT_JSON:\n```json\n{json.dumps(payload, indent=2, ensure_ascii=False, default=str)}\n```"
+    data_url = _encode_thumbnail_data_url(image_path)
+    if data_url:
+        user_input: Any = [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "input_text", "text": text_input},
+                    {"type": "input_image", "image_url": data_url},
+                ],
+            }
+        ]
+    else:
+        user_input = text_input
+
     body = {
         "model": cli.model,
         "instructions": RESEARCH_SYSTEM_PROMPT,
-        "input": f"INPUT_JSON:\n```json\n{json.dumps(payload, indent=2, ensure_ascii=False, default=str)}\n```",
+        "input": user_input,
         "store": False,
         "temperature": 0.1,
     }
@@ -114,7 +154,6 @@ def call_adaption_responses_api(
         data = resp.json()
         text = data.get("output_text")
         if not text:
-            # Handle standard Responses API output item array
             chunks: List[str] = []
             for item in data.get("output", []):
                 for c in item.get("content", []):
@@ -125,6 +164,7 @@ def call_adaption_responses_api(
         return {
             "status": "GENERATED_VIA_ADAPTION_RESPONSES_API",
             "endpoint": url,
+            "multimodal_image_sent": bool(data_url),
             "credits_consumed": usage.get("total_tokens", "reported_by_dashboard"),
             "markdown": text,
             "error": None,
@@ -147,11 +187,12 @@ def run_research_workflow(
     workflow_name: str,
     payload: Dict[str, Any],
     client: Optional[AdaptionClient] = None,
+    image_path: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Run one of the 6 named Adaption AI research workflows."""
     role = workflow_name.strip().upper()
     role_desc = RESEARCH_WORKFLOWS.get(role, RESEARCH_WORKFLOWS["SCIENTIFIC REPORT GENERATOR"])
     enriched = {"workflow_role": role, "workflow_objective": role_desc, **payload}
-    out = call_adaption_responses_api(enriched, client=client)
+    out = call_adaption_responses_api(enriched, client=client, image_path=image_path)
     out["workflow"] = role
     return out

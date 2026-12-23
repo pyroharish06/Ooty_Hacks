@@ -18,13 +18,18 @@ Large model weights (`.onnx`, `.tflite`, `.pt`, `.bin`, `.csv`, `.txt`) are excl
 - **License:** **Apache-2.0**
 - **Output:** Calibrated softmax probabilities with hierarchical taxonomic roll-up (`species -> genus -> family -> UNKNOWN`).
 
-## 3. Stage B (Secondary) — Zero-Shot Fallback: CLIP ViT-B/32 INT8
-- **File:** `models/clip_vision_int8.onnx` (~85 MB) + tracked catalog `data/wildlife_clip_catalog.npz` (166 KB, 88 common global & Indian wildlife taxa)
+## 3. Stage B (Secondary) — Zero-Shot Fallback & Style Screening: CLIP ViT-B/32 INT8
+- **File:** `models/clip_vision_int8.onnx` (~85 MB)
+  - Wildlife catalog: `data/wildlife_clip_catalog.npz` (166 KB, 88 common global & Indian wildlife taxa)
+  - Authenticity catalog: `data/authenticity_clip_catalog.npz` (17 KB, 9 style/authenticity categories)
 - **Source:** `https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/onnx/vision_model_int8.onnx`
 - **SHA-256:** `0ab0c1b3ace708e539633af1744d5a95247fe4e14d3e08ff197ef82a6cb9bd93`
 - **License:** **MIT License**
-- **Role:** Complementary second opinion for non-camera-trap macro taxa (e.g., frogs, butterflies, snakes, lizards) when SpeciesNet returns blank/uncertain.
+- **Role:** Complementary second opinion for non-camera-trap macro taxa (e.g., frogs, butterflies, snakes, lizards) and 9-category visual-style authenticity screening.
 
-## 4. Optional Audio Event Model (YAMNet)
-- **Class map:** `models/yamnet_class_map.csv` (AudioSet 521 classes, Apache-2.0)
-- **ONNX weights:** Place `models/yamnet.onnx` here to enable neural audio-event classification. Otherwise audio runs transparently in `LIMITED_DSP_ONLY` mode.
+## 4. Audio Event Classifier: YAMNet ONNX (`AudioSet-521`)
+- **Files:** `models/yamnet.onnx` (~16 MB) + `models/yamnet_class_map.csv` (~14 KB, AudioSet 521 classes)
+- **Source:** `https://huggingface.co/zeropointnine/yamnet-onnx/resolve/main/yamnet.onnx`
+- **SHA-256:** `1510041dce24a2e9e84ec546807ac408ae496da6d1ed41bc3ccba649623f8e19`
+- **License:** **Apache-2.0**
+- **Role:** Real CPU-only frame-level sound-event classification (16 kHz mono, timestamped overlapping events). Falls back transparently to `LIMITED_DSP_ONLY` if weights are unavailable.

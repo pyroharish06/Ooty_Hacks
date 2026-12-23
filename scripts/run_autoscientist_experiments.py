@@ -90,8 +90,9 @@ def run_experiments() -> Dict[str, Any]:
     best = max(experiments, key=lambda e: e["roc_auc"])
     report = {
         "note": (
-            "Controlled local experiments on organizer-provided synthetic CAL data. "
-            "No hosted Adaption AutoScientist job was launched (ADAPTION_API_KEY not configured; 0 credits consumed)."
+            "Controlled offline experiments on organizer-provided synthetic CAL data using scikit-learn "
+            "(5-fold GroupKFold by site_id). Hosted Adaption AutoScientist fine-tuning was not run on this "
+            "synthetic tabular occupancy benchmark (0 Adaption credits consumed)."
         ),
         "best_model_by_cv_auc": best["experiment_name"],
         "cal_audit": audit["splits"],

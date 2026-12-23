@@ -331,7 +331,29 @@ def analyze_audio(
         events, env_sounds, id_status, uncertainty = _classify_audio_dsp(y, sr, features)
 
     candidates: List[SpeciesCandidate] = []
-    if id_status == IdentificationStatus.UNKNOWN.value:
+    if yamnet_ready and events:
+        bio_ev = [e for e in events if e.category == "biological"]
+        seen_lbls = set()
+        for ev in bio_ev[:5]:
+            if ev.label in seen_lbls:
+                continue
+            seen_lbls.add(ev.label)
+            candidates.append(
+                SpeciesCandidate(
+                    common_name=ev.label,
+                    scientific_name=None,
+                    taxonomic_rank="sound_event_group",
+                    raw_score=ev.raw_score,
+                    score_type="yamnet_audioset_score",
+                    source_model="yamnet.onnx",
+                    evidence=(
+                        f"{ev.start_sec}s-{ev.end_sec}s: {ev.notes} "
+                        "Sound-event group only — verify exact species with BirdNET or field context."
+                    ),
+                    is_calibrated_probability=False,
+                )
+            )
+    if not candidates and id_status == IdentificationStatus.UNKNOWN.value:
         candidates.append(
             SpeciesCandidate(
                 common_name="Unidentified biological sound candidate",
@@ -347,6 +369,8 @@ def analyze_audio(
                 is_calibrated_probability=False,
             )
         )
+    if duration >= 59.9:
+        limitations.append("Audio recording reached the 60s CPU analysis window limit; trailing audio was truncated.")
 
     return AudioAnalysisResult(
         observation_id=obs_id,

@@ -177,7 +177,7 @@ class SpeciesNetClassifier:
 
     @staticmethod
     def _preprocess(bgr: np.ndarray, size: int = 480) -> np.ndarray:
-        """Preserve aspect ratio with square letterbox/crop and normalize to [0, 1] float32 NHWC RGB."""
+        """Resize crop directly to 480x480 RGB float32 [0, 1] NHWC (SpeciesNet v4 spec)."""
         rgb = cv2.cvtColor(cv2.resize(bgr, (size, size), interpolation=cv2.INTER_LINEAR), cv2.COLOR_BGR2RGB)
         return (rgb.astype(np.float32) / 255.0)[np.newaxis, ...]
 

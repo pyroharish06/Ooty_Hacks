@@ -27,18 +27,31 @@ def render_home(storage: DatabaseStorage) -> None:
     st.divider()
 
     # System readiness strip
-    detector = get_detector()
-    det_ready = detector.load()
+    from image.megadetector import get_megadetector
+
+    md = get_megadetector()
+    md_ready = md.load()
+    if not md_ready:
+        detector = get_detector()
+        det_ready = detector.load()
+        det_label = detector.model_name if det_ready else f"Unavailable ({detector.status_message})"
+    else:
+        det_ready = True
+        det_label = md.model_name
     adaption_status = AdaptionClient().get_status()
+    from config.settings import settings as _cfg
 
     s1, s2, s3 = st.columns(3)
     with s1:
         if det_ready:
-            st.success(f"Image Detector: `{detector.model_name}` (ONNX CPU)")
+            st.success(f"Stage A Detector: `{det_label}` (ONNX CPU)")
         else:
-            st.warning(f"Image Detector: Unavailable ({detector.status_message})")
+            st.warning(f"Image Detector: {det_label}")
     with s2:
-        st.info("Audio Engine: CPU DSP (`LIMITED_DSP_ONLY` — optional YAMNet ONNX)")
+        if _cfg.yamnet_model_path.exists():
+            st.success("Audio Engine: `YAMNet ONNX (AudioSet-521)` + SciPy DSP")
+        else:
+            st.info("Audio Engine: CPU DSP (`LIMITED_DSP_ONLY`)")
     with s3:
         if adaption_status["configured"]:
             st.success(f"Adaption AI: Configured (`{adaption_status['model']}`)")

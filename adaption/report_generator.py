@@ -136,18 +136,30 @@ def generate_adaption_report(
     client: Optional[AdaptionClient] = None,
 ) -> AdaptionReport:
     """Generate a structured scientific report using Adaption AI when configured."""
+    from adaption.research_intelligence import run_research_workflow
+
     cli = client or AdaptionClient()
     if not cli.is_configured:
         return _build_local_fallback_report(
             photo, audio, comparison, ecology, status="UNAVAILABLE_NO_API_KEY"
         )
 
+    # Never send CARTOON_OR_ILLUSTRATION images into wildlife Adaption workflows
+    if photo and photo.model_status == "REJECTED_CARTOON":
+        return _build_local_fallback_report(
+            photo, audio, comparison, ecology, status="SKIPPED_REJECTED_CARTOON"
+        )
+
     payload: Dict[str, Any] = {
         "photo_analysis": {
             "observation_id": photo.observation_id,
+            "file_name": photo.file_name,
             "model": photo.model_name,
+            "lighting_condition": photo.lighting_condition,
             "detected_regions_count": photo.detected_regions_count,
+            "species_counts": photo.species_counts,
             "identification_status": photo.identification_status,
+            "detections": [d.to_dict() for d in photo.detections],
             "candidates": [c.to_dict() for c in photo.species_candidates],
             "authenticity": photo.authenticity.to_dict() if photo.authenticity else None,
             "quality": photo.quality.to_dict() if photo.quality else None,
@@ -157,11 +169,13 @@ def generate_adaption_report(
         else None,
         "audio_analysis": {
             "observation_id": audio.observation_id,
+            "file_name": audio.file_name,
             "model": audio.model_name,
             "model_status": audio.model_status,
             "duration_sec": audio.duration_sec,
             "identification_status": audio.identification_status,
             "events": [e.to_dict() for e in audio.sound_events[:10]],
+            "candidates": [c.to_dict() for c in audio.species_candidates],
             "environmental_sounds": audio.environmental_sounds,
             "uncertainty": audio.uncertainty_explanation,
         }
@@ -171,21 +185,23 @@ def generate_adaption_report(
         "ecological_context": ecology.to_dict() if ecology else None,
     }
 
-    user_prompt = (
-        "Generate a concise, scientifically responsible structured observation report "
-        "covering: Observation summary, Species candidate explanation, Evidence interpretation, "
-        "Uncertainty explanation, Conflicting evidence analysis, Ecological context (only if supported), "
-        "Suggested verification steps, and Investigation priority.\n\n"
-        f"DATA:\n```json\n{json.dumps(payload, indent=2, ensure_ascii=False)}\n```"
-    )
+    if photo and audio and comparison:
+        workflow = "EVIDENCE VERIFIER"
+    elif photo:
+        workflow = "WILDLIFE RESEARCHER"
+    elif audio:
+        workflow = "AUDIO INTERPRETER"
+    else:
+        workflow = "SCIENTIFIC REPORT GENERATOR"
 
-    content, err = cli.generate_chat_completion(SYSTEM_PROMPT, user_prompt)
-    if err or not content:
+    img_path = photo.original_image_path if (photo and photo.model_status != "REJECTED_CARTOON") else None
+    out = run_research_workflow(workflow, payload, client=cli, image_path=img_path)
+    if out.get("status") != "GENERATED_VIA_ADAPTION_RESPONSES_API":
         return _build_local_fallback_report(
-            photo, audio, comparison, ecology, status="API_ERROR", error=err
+            photo, audio, comparison, ecology, status="API_ERROR", error=out.get("error")
         )
 
     fallback = _build_local_fallback_report(photo, audio, comparison, ecology, status="GENERATED")
     fallback.model_used = cli.model
-    fallback.structured_report_markdown = content
+    fallback.structured_report_markdown = str(out.get("markdown") or fallback.structured_report_markdown)
     return fallback

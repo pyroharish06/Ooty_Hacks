@@ -28,13 +28,13 @@ def render_species() -> None:
             st.info(ctx.notes)
 
     st.divider()
-    st.subheader("Bundled Coarse Animal Classes (COCO Detector Scope)")
+    st.subheader("Bundled Curated Taxonomic Reference Records (Offline Fallback)")
     taxa = list_reference_taxa()
     df = pd.DataFrame(
         [
             {
-                "Detector Label": t["coarse_label"],
-                "Scientific Group": t["scientific_name"],
+                "Reference Key": t["coarse_label"],
+                "Scientific Group / Species": t["scientific_name"],
                 "Sensitive Location": "Yes" if t["sensitive_location_warning"] else "No",
                 "Conservation Note": t["conservation_status"],
             }
