@@ -206,7 +206,40 @@ def analyze_image(
         )
 
     orig_path = save_upload_bytes(file_name, image_bytes, subdir="images")
-    bgr, _, _ = load_image_bgr(image_bytes)
+    try:
+        bgr, img_w, img_h = load_image_bgr(image_bytes)
+    except Exception as exc:
+        return ImageAnalysisResult(
+            observation_id=obs_id,
+            file_name=file_name,
+            file_sha256=sha256,
+            timestamp_utc=ts,
+            model_name="none",
+            model_status="INVALID_IMAGE",
+            model_license=MDV6_LICENSE_NOTE,
+            detected_regions_count=0,
+            identification_status="INVALID_OR_CORRUPTED_IMAGE",
+            uncertainty_explanation=f"Uploaded file could not be decoded as a valid image: {exc}",
+            original_image_path=str(orig_path),
+            errors=[f"Invalid or corrupted image file: {exc}"],
+            metadata=meta,
+        )
+    if img_w < 8 or img_h < 8:
+        return ImageAnalysisResult(
+            observation_id=obs_id,
+            file_name=file_name,
+            file_sha256=sha256,
+            timestamp_utc=ts,
+            model_name="none",
+            model_status="INVALID_IMAGE",
+            model_license=MDV6_LICENSE_NOTE,
+            detected_regions_count=0,
+            identification_status="INVALID_OR_CORRUPTED_IMAGE",
+            uncertainty_explanation=f"Image dimensions ({img_w}x{img_h}) are too small for wildlife analysis.",
+            original_image_path=str(orig_path),
+            errors=[f"Image too small ({img_w}x{img_h}px); minimum supported size is 8x8px."],
+            metadata=meta,
+        )
     quality = assess_image_quality(bgr)
     lighting = _determine_lighting_condition(bgr, quality)
 

@@ -257,6 +257,25 @@ def analyze_audio(
             metadata=meta,
         )
 
+    if len(y) == 0 or sr <= 0:
+        return AudioAnalysisResult(
+            observation_id=obs_id,
+            file_name=file_name,
+            file_sha256=sha256,
+            timestamp_utc=ts,
+            duration_sec=0.0,
+            sample_rate=int(sr),
+            channels=int(channels),
+            model_name="none",
+            model_status="INVALID_AUDIO",
+            identification_status=IdentificationStatus.MODEL_UNAVAILABLE.value,
+            audio_file_path=str(audio_path),
+            errors=["Decoded audio contains 0 samples or invalid sample rate."],
+            metadata=meta,
+        )
+    if not np.all(np.isfinite(y)):
+        y = np.nan_to_num(y, nan=0.0, posinf=0.0, neginf=0.0)
+
     features, feat_vec = extract_acoustic_features(y, sr)
     yamnet_path = settings.yamnet_model_path
     labels = _load_yamnet_labels(settings.yamnet_labels_path)
