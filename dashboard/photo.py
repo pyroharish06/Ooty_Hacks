@@ -182,7 +182,8 @@ def render_photo(storage: DatabaseStorage) -> None:
         top_sim = clip_cands[0].raw_score or 0.0
         second_sim = clip_cands[1].raw_score if len(clip_cands) > 1 and clip_cands[1].raw_score is not None else 0.0
         margin = top_sim - second_sim
-        is_ambiguous = top_sim < 0.30 or margin < 0.025
+        has_consensus = bool(result.detections and "Confirmed consensus:" in result.detections[0].notes)
+        is_ambiguous = (not has_consensus) and (top_sim < 0.26 or margin < 0.020)
 
         if is_ambiguous:
             st.subheader("Provisional Wildlife Candidates (Ambiguous — Low Margin)")
@@ -192,7 +193,7 @@ def render_photo(storage: DatabaseStorage) -> None:
                 "and labeled the region **`UNKNOWN WILDLIFE`**."
             )
         else:
-            st.subheader("Provisional Wildlife Candidates (88-Taxon CLIP Zero-Shot)")
+            st.subheader("Identified / Provisional Wildlife Candidates (88-Taxon CLIP)")
 
         cand_df = pd.DataFrame(
             [
@@ -209,8 +210,8 @@ def render_photo(storage: DatabaseStorage) -> None:
         st.dataframe(cand_df, use_container_width=True, hide_index=True)
         st.caption(
             "CLIP cosine similarity ranks visual-text similarity across 88 common global & Indian wildlife taxa "
-            "(it is **NOT** a calibrated probability). The YOLO bounding box above localizes the animal "
-            "and abstains from naming it whenever the visual evidence is ambiguous."
+            "(it is **NOT** a calibrated probability). The bounding box shows a label only when YOLO+CLIP agree "
+            "or when CLIP has clear separation; ambiguous cases abstain as `UNKNOWN WILDLIFE`."
         )
     elif result.detections and any(
         d.label in {"cow", "horse", "sheep", "dog", "cat", "bear"} for d in result.detections
@@ -236,7 +237,11 @@ def render_photo(storage: DatabaseStorage) -> None:
         rows = []
         for d in result.detections:
             interp = interpret_detector_score(d.score)
-            if "Abstained:" in d.notes:
+            if "Confirmed consensus: " in d.notes:
+                shown_label = d.notes.split("Confirmed consensus: ")[1].split(" (YOLO=")[0]
+            elif "High-confidence detector label: " in d.notes:
+                shown_label = d.notes.split("High-confidence detector label: ")[1].split(" (YOLO=")[0]
+            elif "Abstained:" in d.notes:
                 shown_label = "UNKNOWN WILDLIFE (ambiguous)"
             elif "Provisional CLIP candidate: " in d.notes:
                 shown_label = d.notes.split("Provisional CLIP candidate: ")[1].split(" (cosine_sim=")[0] + " (provisional)"

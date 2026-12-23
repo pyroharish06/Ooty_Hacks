@@ -105,6 +105,22 @@ def analyze_image(
     candidates, id_status = identify_species_candidates(detections, detector.model_name)
     display_labels: dict[int, str] = {}
 
+    def _is_consensus(coco_label: str, clip_name: str, clip_group: str) -> bool:
+        cl = coco_label.lower()
+        cn = clip_name.lower()
+        cg = clip_group.lower()
+        if cl == cn or cl in cn:
+            return True
+        if cl == "bird" and "bird" in cg:
+            return True
+        if cl == "cat" and any(k in cn for k in ("cat", "lion", "tiger", "leopard", "jaguar", "cheetah", "cougar", "lynx")):
+            return True
+        if cl == "dog" and any(k in cn for k in ("dog", "wolf", "fox", "jackal", "dhole", "hyena")):
+            return True
+        return False
+
+    distinctive_coco = {"elephant", "zebra", "giraffe", "bear", "bird"}
+
     # Zero-shot 88-taxon wildlife candidate ranking (covers lion, tiger, leopard, deer,
     # reptiles, amphibians, insects, etc. that COCO YOLO cannot name)
     try:
@@ -130,15 +146,35 @@ def analyze_image(
                         second_sim = region_cands[1].raw_score if len(region_cands) > 1 and region_cands[1].raw_score is not None else 0.0
                         top_sim = top_c.raw_score if top_c.raw_score is not None else 0.0
                         margin = top_sim - second_sim
-                        is_confident_clip = top_sim >= 0.30 and margin >= 0.025
+                        agreed = _is_consensus(det.label, top_c.common_name, top_c.taxonomic_rank)
 
-                        if is_confident_clip:
-                            display_labels[det.region_id] = f"{top_c.common_name}? [CLIP]"
+                        if agreed and top_sim >= 0.23 and (margin >= 0.015 or det.score >= 0.70):
+                            display_labels[det.region_id] = top_c.common_name
+                            det.notes = (
+                                f"Confirmed consensus: {top_c.common_name} "
+                                f"(YOLO='{det.label}' {det.score:.2f} + CLIP sim={top_sim:.3f}, margin={margin:.3f}). "
+                                "Not a guaranteed unique individual."
+                            )
+                            if idx == 0:
+                                id_status = f"{top_c.common_name.upper()} (PROVISIONAL)"
+                        elif top_sim >= 0.26 and margin >= 0.020:
+                            display_labels[det.region_id] = f"{top_c.common_name}?"
                             det.notes = (
                                 f"Provisional CLIP candidate: {top_c.common_name} "
                                 f"(cosine_sim={top_sim:.3f}, margin={margin:.3f}, raw COCO='{det.label}'). "
                                 "Not a calibrated probability or guaranteed unique individual."
                             )
+                            if idx == 0:
+                                id_status = f"{top_c.common_name.upper()} (PROVISIONAL)"
+                        elif det.label in distinctive_coco and det.score >= 0.75:
+                            pretty = det.label.title()
+                            display_labels[det.region_id] = pretty
+                            det.notes = (
+                                f"High-confidence detector label: {pretty} "
+                                f"(YOLO='{det.label}' {det.score:.2f}; CLIP top='{top_c.common_name}' {top_sim:.3f})."
+                            )
+                            if idx == 0:
+                                id_status = f"{pretty.upper()} (PROVISIONAL)"
                         else:
                             display_labels[det.region_id] = "UNKNOWN WILDLIFE"
                             det.notes = (
