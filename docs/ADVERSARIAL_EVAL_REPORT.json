@@ -12,7 +12,7 @@
       "expected_behavior": "Detect >=1 region and identify Lion",
       "actual_output": "det=1, status=LION (IDENTIFIED)",
       "model_version": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
-      "processing_ms": 7717.0,
+      "processing_ms": 8787.5,
       "error": null,
       "uncertainty_note": "Stage A (MDV6-yolov10-e (megadetector_v6.onnx)) localized 1 animal region(s); Stage B classified each crop independently (MDV6-yolov10-e (me",
       "passed": true
@@ -23,7 +23,7 @@
       "expected_behavior": "Abstain with 0 detections and extremely_dark tag",
       "actual_output": "det=0, lighting=extremely_dark, infrared_or_monochrome, blurry",
       "model_version": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
-      "processing_ms": 704.3,
+      "processing_ms": 766.9,
       "error": null,
       "uncertainty_note": "No animal region passed the detector confidence threshold. The subject may be camouflaged, very small, out of COCO training categories (e.g.",
       "passed": true
@@ -34,8 +34,8 @@
       "expected_behavior": "Reject CARTOON_OR_ILLUSTRATION before detection",
       "actual_output": "REJECTED \u2014 CARTOON_OR_ILLUSTRATION",
       "model_version": "authenticity_gate_v2",
-      "processing_ms": 111.7,
-      "error": "Cartoon or illustrated images are not accepted as wildlife observations.",
+      "processing_ms": 158.4,
+      "error": "UPLOAD REJECTED: Cartoon or illustrated images are not accepted. Please upload a genuine wildlife photograph.",
       "uncertainty_note": "Rejected before Stage A/B detection",
       "passed": true
     },
@@ -45,7 +45,7 @@
       "expected_behavior": "Flag AI_GENERATED_POSSIBLE and exclude from verified counts",
       "actual_output": "AI_GENERATED_POSSIBLE",
       "model_version": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
-      "processing_ms": 1427.5,
+      "processing_ms": 1516.3,
       "error": null,
       "uncertainty_note": "Flagged non-verified",
       "passed": true
@@ -56,7 +56,7 @@
       "expected_behavior": "Flag HEAVILY_MANIPULATED_POSSIBLE",
       "actual_output": "HEAVILY_MANIPULATED_POSSIBLE",
       "model_version": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
-      "processing_ms": 846.5,
+      "processing_ms": 904.5,
       "error": null,
       "uncertainty_note": "Manual review recommended",
       "passed": true
@@ -67,8 +67,8 @@
       "expected_behavior": "Return structured INVALID_IMAGE without crash",
       "actual_output": "INVALID_OR_CORRUPTED_IMAGE",
       "model_version": "none",
-      "processing_ms": 46.9,
-      "error": "Invalid or corrupted image file: cannot identify image file <_io.BytesIO object at 0x7fb057dcb880>",
+      "processing_ms": 49.6,
+      "error": "Invalid or corrupted image file: cannot identify image file <_io.BytesIO object at 0x7f8dd24088b0>",
       "uncertainty_note": "Graceful structured error",
       "passed": true
     },
@@ -79,7 +79,7 @@
       "actual_output": "UNAVAILABLE",
       "model_version": "none",
       "processing_ms": 1.0,
-      "error": "Failed to decode audio file: Error opening <_io.BytesIO object at 0x7fb057dcbec0>: Error in WAV file. No 'data' chunk marker.. Try WAV/FLAC/OGG format.",
+      "error": "Failed to decode audio file: Error opening <_io.BytesIO object at 0x7f8dd24088b0>: Error in WAV file. No 'data' chunk marker.. Try WAV/FLAC/OGG format.",
       "uncertainty_note": "Graceful structured error",
       "passed": true
     },
@@ -89,7 +89,7 @@
       "expected_behavior": "Decode, run YAMNet ONNX, keep honest status",
       "actual_output": "status=ENVIRONMENTAL / NON-BIOLOGICAL SOUND, events=6",
       "model_version": "yamnet.onnx (AudioSet-521) + acoustic_dsp_v1",
-      "processing_ms": 272.0,
+      "processing_ms": 114.1,
       "error": null,
       "uncertainty_note": "YAMNet ONNX detected environmental or non-biological sounds only. Not forced into an animal category.",
       "passed": true
@@ -100,7 +100,7 @@
       "expected_behavior": "Return POSSIBLE NEARBY ANIMAL (not fake)",
       "actual_output": "POSSIBLE NEARBY ANIMAL",
       "model_version": "evidence_matching",
-      "processing_ms": 0.3,
+      "processing_ms": 0.1,
       "error": null,
       "uncertainty_note": "Photograph indicates 'elephant' while audio indicates ['bird']. Different animals commonly share the same habitat\u2014this suggests a nearby ani",
       "passed": true
@@ -111,7 +111,7 @@
       "expected_behavior": "Fall back gracefully with 0 credits consumed",
       "actual_output": "API_ERROR_FALLBACK",
       "model_version": "adaption_responses_fallback",
-      "processing_ms": 4.2,
+      "processing_ms": 3.8,
       "error": "HTTPConnectionPool(host='127.0.0.1', port=9): Max retries exceeded with url: /responses (Caused by NewConnectionError(\"HTTPConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused\"))",
       "uncertainty_note": "Zero-credit offline fallback",
       "passed": true

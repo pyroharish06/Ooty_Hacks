@@ -23,6 +23,7 @@ data/*.sqlite3
 data/uploads/
 data/cache/
 data/samples/
+data/validation_samples/
 !data/README.md
 !data/wildlife_clip_catalog.npz
 !data/authenticity_clip_catalog.npz
@@ -37,6 +38,7 @@ models/*.pth
 models/*.bin
 models/*.safetensors
 models/*.csv
+models/*.txt
 !models/README.md
 
 # OS / Editor
