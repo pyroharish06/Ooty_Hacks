@@ -78,6 +78,44 @@ def assess_image_quality(bgr: np.ndarray) -> ImageQualityReport:
     )
 
 
+def detect_thermal_or_haze_conditions(bgr: np.ndarray, quality: ImageQualityReport) -> List[str]:
+    """Detect non-standard camera-trap imaging conditions without fabricating detail."""
+    tags: List[str] = []
+    if quality.brightness_mean < 18.0:
+        tags.append("extremely_dark")
+    elif quality.is_dark:
+        tags.append("low_light_night")
+    else:
+        tags.append("daylight")
+
+    if quality.is_grayscale_or_ir_like:
+        tags.append("infrared_or_monochrome")
+
+    if quality.is_blurry:
+        tags.append("blurry")
+
+    # Detect false-color thermal-style images (strong red/blue/yellow, minimal mid-green foliage)
+    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+    hue, sat = hsv[:, :, 0], hsv[:, :, 1]
+    high_sat = float(np.mean(sat > 110))
+    green_frac = float(np.mean((hue >= 35) & (hue <= 85) & (sat > 60)))
+    purple_warm_frac = float(np.mean(((hue <= 30) | (hue >= 120)) & (sat > 100)))
+    if not quality.is_grayscale_or_ir_like and high_sat > 0.35 and purple_warm_frac > 0.35 and green_frac < 0.08:
+        tags.append("thermal_style")
+
+    # Replace generic 'daylight' when image is actually IR/monochrome or thermal
+    if "daylight" in tags and ("infrared_or_monochrome" in tags or "thermal_style" in tags):
+        tags.remove("daylight")
+
+    # Detect haze/fog/rain (low contrast with lifted dark floor)
+    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    p10 = float(np.percentile(gray, 10))
+    if not quality.is_dark and quality.contrast_std < 38.0 and p10 > 75.0:
+        tags.append("haze_fog_rain")
+
+    return tags
+
+
 def enhance_image_conservatively(
     bgr: np.ndarray, quality: ImageQualityReport
 ) -> Tuple[np.ndarray, List[str]]:

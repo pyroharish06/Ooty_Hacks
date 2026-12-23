@@ -18,6 +18,7 @@ from dashboard.history import render_history
 from dashboard.photo import render_photo
 from dashboard.species import render_species
 from dashboard.unknown import render_unknown
+from dashboard.validation import render_validation
 from database.storage import DatabaseStorage
 
 PAGES = (
@@ -29,6 +30,7 @@ PAGES = (
     "UNKNOWN OBSERVATIONS",
     "OBSERVATION HISTORY",
     "SPECIES DATABASE",
+    "SCIENTIFIC VALIDATION",
     "ABOUT",
 )
 
@@ -73,6 +75,8 @@ def main() -> None:
         render_history(storage)
     elif page == "SPECIES DATABASE":
         render_species()
+    elif page == "SCIENTIFIC VALIDATION":
+        render_validation()
     elif page == "ABOUT":
         render_about()
 

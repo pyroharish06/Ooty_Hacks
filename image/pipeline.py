@@ -48,6 +48,7 @@ from image.animal_detection import MODEL_LICENSE_NOTE as YOLO_LICENSE_NOTE, get_
 from image.authenticity import screen_image_authenticity
 from image.image_processing import (
     assess_image_quality,
+    detect_thermal_or_haze_conditions,
     draw_detections,
     enhance_image_conservatively,
     extract_visual_feature_vector,
@@ -58,14 +59,9 @@ from image.megadetector import MDV6_LICENSE_NOTE, get_megadetector
 from image.speciesnet_classifier import SPECIESNET_LICENSE_NOTE, get_speciesnet
 
 
-def _determine_lighting_condition(quality) -> str:
-    if quality.brightness_mean < 18.0:
-        return "extremely_dark"
-    if quality.is_grayscale_or_ir_like:
-        return "infrared_or_monochrome"
-    if quality.is_dark:
-        return "low_light_night"
-    return "daylight"
+def _determine_lighting_condition(bgr: np.ndarray, quality) -> str:
+    tags = detect_thermal_or_haze_conditions(bgr, quality)
+    return ", ".join(tags)
 
 
 def _crop_with_padding(bgr: np.ndarray, det: AnimalDetection, pad_frac: float = 0.12) -> np.ndarray:
@@ -79,6 +75,18 @@ def _crop_with_padding(bgr: np.ndarray, det: AnimalDetection, pad_frac: float = 
     if x2 <= x1 or y2 <= y1:
         return bgr
     return bgr[y1:y2, x1:x2]
+
+
+def _maybe_enhance_crop(crop_bgr: np.ndarray) -> np.ndarray:
+    """Apply conservative CLAHE/gamma to very dark/flat animal crops only."""
+    if crop_bgr.size == 0:
+        return crop_bgr
+    gray = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY)
+    if float(np.mean(gray)) < 60.0 or float(np.std(gray)) < 32.0:
+        q = assess_image_quality(crop_bgr)
+        enh, _ = enhance_image_conservatively(crop_bgr, q)
+        return enh
+    return crop_bgr
 
 
 def _classify_crop_stage_b(
@@ -104,6 +112,16 @@ def _classify_crop_stage_b(
         sn_cands: List[SpeciesCandidate] = sn_out["candidates"]
         best_label = str(sn_out["best_label"])
         best_prob = float(sn_out["best_prob"])
+        # If crop is dark and original SpeciesNet confidence is weak, also test enhanced crop
+        if best_label == "UNKNOWN" or best_prob < 0.50:
+            enh_crop = _maybe_enhance_crop(crop_bgr)
+            if enh_crop is not crop_bgr:
+                sn_enh = sn_clf.classify_with_rollup(enh_crop, top_k=5)
+                if float(sn_enh["best_prob"]) > best_prob + 0.08 and not sn_enh["is_blank_or_non_wildlife"]:
+                    sn_out = sn_enh
+                    sn_cands = sn_enh["candidates"]
+                    best_label = str(sn_enh["best_label"])
+                    best_prob = float(sn_enh["best_prob"])
         if best_label != "UNKNOWN" and not sn_out["is_blank_or_non_wildlife"]:
             return {
                 "best_label": best_label,
@@ -190,7 +208,7 @@ def analyze_image(
     orig_path = save_upload_bytes(file_name, image_bytes, subdir="images")
     bgr, _, _ = load_image_bgr(image_bytes)
     quality = assess_image_quality(bgr)
-    lighting = _determine_lighting_condition(quality)
+    lighting = _determine_lighting_condition(bgr, quality)
 
     conf = settings.detection_conf_threshold if conf_threshold is None else float(conf_threshold)
     iou = settings.detection_iou_threshold if iou_threshold is None else float(iou_threshold)

@@ -140,8 +140,11 @@ class Settings:
     enable_online_ecology: bool = _get_bool("WILDWATCH_ENABLE_ONLINE_ECOLOGY", True)
     gbif_timeout_sec: int = int(os.getenv("WILDWATCH_GBIF_TIMEOUT_SEC", "6"))
 
-    # Adaption AI (read lazily from env / Streamlit secrets)
-    adaption_api_base_url: str = os.getenv("ADAPTION_API_BASE_URL", "https://api.adaption.ai/v1")
+    # Adaption Labs API (read lazily from env / Streamlit secrets)
+    # Documented production base URL: https://api.prod.adaptionlabs.ai/api/v1
+    adaption_api_base_url: str = os.getenv(
+        "ADAPTION_API_BASE_URL", "https://api.prod.adaptionlabs.ai/api/v1"
+    )
     adaption_model: str = os.getenv("ADAPTION_MODEL", "adaption-default")
 
     @property
