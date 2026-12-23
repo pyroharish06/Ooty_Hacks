@@ -1,6 +1,6 @@
 """Build a compact precomputed CLIP text-embedding catalog for 75+ common wildlife taxa.
 
-Run this script once when updating the wildlife label list. At runtime, WILDWATCH AI
+Run this script once when updating the wildlife label list. At runtime, WILD EXPLORER AI
 only needs the 84 MB `models/clip_vision_int8.onnx` + this ~200 KB `.npz` file —
 no PyTorch, no `transformers`, and no text encoder required during inference.
 """

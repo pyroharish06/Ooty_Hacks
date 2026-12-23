@@ -1,4 +1,4 @@
-"""Typed, JSON-serializable data contracts for WILDWATCH AI.
+"""Typed, JSON-serializable data contracts for WILD EXPLORER AI.
 
 All modules communicate through these contracts so uncertainty, provenance,
 model limitations, and honest statuses are preserved end-to-end.

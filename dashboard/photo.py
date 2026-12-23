@@ -78,14 +78,15 @@ def _save_photo_record(
 
 
 def render_photo(storage: DatabaseStorage) -> None:
-    st.header("Photo Analysis")
+    st.title("WILD EXPLORER AI")
     st.caption(
-        "Real CPU-only ONNX Runtime YOLO object detection (no PyTorch required). "
-        "Separates animal detection, species candidate ranking, and authenticity screening."
+        "Global Biodiversity Discovery & Wildlife Intelligence Platform · "
+        "Primary Photo Analysis Workspace (CPU-only ONNX Runtime)"
     )
 
+    st.subheader("Upload a Wildlife Photograph")
     uploaded = st.file_uploader(
-        "Upload a wildlife photograph (JPG, JPEG, PNG, WEBP)",
+        "Drag and drop or browse a wildlife image (JPG, JPEG, PNG, WEBP)",
         type=["jpg", "jpeg", "png", "webp"],
         key="photo_uploader",
     )
@@ -101,11 +102,15 @@ def render_photo(storage: DatabaseStorage) -> None:
         lon_raw = m3.text_input("Longitude (optional)", placeholder="e.g., 76.70")
 
     if not uploaded:
-        st.info("Upload an image to run detection, quality checks, authenticity screening, and ecological context lookup.")
+        st.info(
+            "Ready for analysis — upload any wildlife photograph above to run multi-animal "
+            "detection, 88-taxon zero-shot candidate ranking, honest uncertainty screening, "
+            "image authenticity checks, and ecological context lookup."
+        )
         return
 
     file_bytes = uploaded.getvalue()
-    if st.button("Analyze Photograph", type="primary"):
+    if st.button("Analyze Photo", type="primary", use_container_width=True):
         lat = float(lat_raw) if lat_raw.strip() else None
         lon = float(lon_raw) if lon_raw.strip() else None
         meta = {"habitat": habitat.strip() or None, "has_gps": lat is not None and lon is not None}
@@ -144,7 +149,7 @@ def render_photo(storage: DatabaseStorage) -> None:
 
     result = st.session_state.get("last_photo_result")
     if result is None or result.file_name != uploaded.name:
-        st.image(file_bytes, caption="Uploaded preview (click 'Analyze Photograph' to run inference)", use_container_width=True)
+        st.image(file_bytes, caption="Original image preview — click 'Analyze Photo' to run inference", use_container_width=True)
         return
 
     if result.errors:
@@ -174,7 +179,21 @@ def render_photo(storage: DatabaseStorage) -> None:
     clip_cands = [c for c in result.species_candidates if c.score_type == "clip_cosine_similarity"]
 
     if clip_cands:
-        st.subheader("Provisional Wildlife Candidates (88-Taxon CLIP Zero-Shot)")
+        top_sim = clip_cands[0].raw_score or 0.0
+        second_sim = clip_cands[1].raw_score if len(clip_cands) > 1 and clip_cands[1].raw_score is not None else 0.0
+        margin = top_sim - second_sim
+        is_ambiguous = top_sim < 0.30 or margin < 0.025
+
+        if is_ambiguous:
+            st.subheader("Provisional Wildlife Candidates (Ambiguous — Low Margin)")
+            st.info(
+                f"Top candidate scores are nearly tied (`top1={top_sim:.3f}`, `margin={margin:.3f}`), "
+                "so the system **abstained** from putting a guessed animal name on the bounding box "
+                "and labeled the region **`UNKNOWN WILDLIFE`**."
+            )
+        else:
+            st.subheader("Provisional Wildlife Candidates (88-Taxon CLIP Zero-Shot)")
+
         cand_df = pd.DataFrame(
             [
                 {
@@ -190,8 +209,8 @@ def render_photo(storage: DatabaseStorage) -> None:
         st.dataframe(cand_df, use_container_width=True, hide_index=True)
         st.caption(
             "CLIP cosine similarity ranks visual-text similarity across 88 common global & Indian wildlife taxa "
-            "(it is **NOT** a calibrated probability). The YOLO bounding box above only localizes the animal "
-            "using 10 coarse COCO classes—use the candidate table above for species-level cues."
+            "(it is **NOT** a calibrated probability). The YOLO bounding box above localizes the animal "
+            "and abstains from naming it whenever the visual evidence is ambiguous."
         )
     elif result.detections and any(
         d.label in {"cow", "horse", "sheep", "dog", "cat", "bear"} for d in result.detections
@@ -217,11 +236,17 @@ def render_photo(storage: DatabaseStorage) -> None:
         rows = []
         for d in result.detections:
             interp = interpret_detector_score(d.score)
+            if "Abstained:" in d.notes:
+                shown_label = "UNKNOWN WILDLIFE (ambiguous)"
+            elif "Provisional CLIP candidate: " in d.notes:
+                shown_label = d.notes.split("Provisional CLIP candidate: ")[1].split(" (cosine_sim=")[0] + " (provisional)"
+            else:
+                shown_label = "UNKNOWN WILDLIFE"
             rows.append(
                 {
                     "Region": f"#{d.region_id}",
-                    "Coarse Class": d.label,
-                    "Score": f"{d.score:.3f}",
+                    "Wildlife Label": shown_label,
+                    "Detector Score": f"{d.score:.3f}",
                     "Interpretation": interp["band"],
                     "Box (x1,y1,x2,y2)": f"({d.box.x1:.0f}, {d.box.y1:.0f}, {d.box.x2:.0f}, {d.box.y2:.0f})",
                     "Edge/Partial": "Yes" if d.is_partial_or_edge else "No",

@@ -1,1 +1,1 @@
-"""Streamlit dashboard pages for WILDWATCH AI."""
+"""Streamlit dashboard pages for WILD EXPLORER AI."""
