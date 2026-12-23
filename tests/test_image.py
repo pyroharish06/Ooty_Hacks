@@ -124,3 +124,27 @@ def test_clip_wildlife_classifier_runs():
     assert len(cands) == 5
     assert all(c.score_type == "clip_cosine_similarity" for c in cands)
     assert all(c.is_calibrated_probability is False for c in cands)
+
+
+def test_megadetector_v6_loads_and_runs():
+    from image.megadetector import get_megadetector
+
+    md = get_megadetector()
+    assert md.load() is True, f"MDv6 should load: {md.status_message}"
+    blank = np.full((480, 640, 3), 120, dtype=np.uint8)
+    dets, non_anim = md.detect(blank, conf_threshold=0.25)
+    assert dets == []
+    assert non_anim == 0
+
+
+def test_speciesnet_v403b_loads_and_rolls_up():
+    from image.speciesnet_classifier import get_speciesnet
+
+    sn = get_speciesnet()
+    assert sn.load() is True, f"SpeciesNet should load: {sn.status_message}"
+    assert len(sn._labels) == 2498
+    blank = np.full((480, 480, 3), 120, dtype=np.uint8)
+    out = sn.classify_with_rollup(blank, top_k=5)
+    assert "candidates" in out
+    assert "best_label" in out
+    assert "non_wildlife_prob" in out

@@ -168,99 +168,76 @@ def render_photo(storage: DatabaseStorage) -> None:
             st.info("Annotated output unavailable.")
 
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Detected Regions", result.detected_regions_count)
-    k2.metric("Species ID Status", "UNKNOWN" if "UNKNOWN" in result.identification_status else result.identification_status)
-    k3.metric("Model Status", result.model_status)
+    k1.metric("Total Animals Detected", result.detected_regions_count)
+    k2.metric("Lighting Condition", result.lighting_condition.replace("_", " ").title())
+    k3.metric("Status", result.identification_status[:26])
     k4.metric(
-        "Top Score",
+        "Top Detection Score",
         f"{result.detections[0].score:.2f}" if result.detections else "N/A",
     )
 
-    clip_cands = [c for c in result.species_candidates if c.score_type == "clip_cosine_similarity"]
+    if result.species_counts:
+        st.subheader("Species-Wise Count")
+        sc_cols = st.columns(min(4, max(1, len(result.species_counts))))
+        for idx, (sp_name, cnt) in enumerate(result.species_counts.items()):
+            sc_cols[idx % len(sc_cols)].metric(sp_name, cnt)
 
-    if clip_cands:
-        top_sim = clip_cands[0].raw_score or 0.0
-        second_sim = clip_cands[1].raw_score if len(clip_cands) > 1 and clip_cands[1].raw_score is not None else 0.0
-        margin = top_sim - second_sim
-        has_consensus = bool(result.detections and "Confirmed consensus:" in result.detections[0].notes)
-        is_ambiguous = (not has_consensus) and (top_sim < 0.26 or margin < 0.020)
-
-        if is_ambiguous:
-            st.subheader("Provisional Wildlife Candidates (Ambiguous — Low Margin)")
-            st.info(
-                f"Top candidate scores are nearly tied (`top1={top_sim:.3f}`, `margin={margin:.3f}`), "
-                "so the system **abstained** from putting a guessed animal name on the bounding box "
-                "and labeled the region **`UNKNOWN WILDLIFE`**."
+    st.subheader("Individual Animal Results")
+    if result.detections:
+        rows = []
+        for d in result.detections:
+            sp_score = "n/a"
+            sci_name = d.taxonomy_hint or "Unknown"
+            if "SpeciesScore=" in d.notes:
+                sp_score = d.notes.split("SpeciesScore=")[1].split(" |")[0]
+            rows.append(
+                {
+                    "ID": f"#{d.region_id}",
+                    "Identified Taxon": d.label,
+                    "Scientific / Rank": sci_name,
+                    "Detection Score (MDv6)": f"{d.score:.2f}",
+                    "Species Confidence": sp_score,
+                    "Box (x1,y1,x2,y2)": f"({d.box.x1:.0f}, {d.box.y1:.0f}, {d.box.x2:.0f}, {d.box.y2:.0f})",
+                    "Edge/Partial": "Yes" if d.is_partial_or_edge else "No",
+                }
             )
-        else:
-            st.subheader("Identified / Provisional Wildlife Candidates (88-Taxon CLIP)")
+        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        st.caption(
+            "Detection score (Stage A localization) and Species confidence (Stage B taxon classification) "
+            "are intentionally shown separately. Overlapping/occluded individuals can affect counts."
+        )
+    else:
+        st.warning("No animal regions detected above threshold.")
 
+    if result.species_candidates:
+        st.subheader("Top Alternative Species Candidates")
         cand_df = pd.DataFrame(
             [
                 {
                     "Rank": i + 1,
-                    "Candidate Animal": c.common_name,
-                    "Scientific Group": c.scientific_name or "N/A",
-                    "Group": c.taxonomic_rank.replace("wildlife_candidate (", "").rstrip(")"),
-                    "CLIP Cosine Sim": f"{c.raw_score:.3f}" if c.raw_score is not None else "n/a",
+                    "Candidate": c.common_name,
+                    "Scientific Name": c.scientific_name or "N/A",
+                    "Rank Level": c.taxonomic_rank,
+                    "Score": f"{c.raw_score:.3f}" if c.raw_score is not None else "n/a",
+                    "Calibrated Prob?": "Yes (SpeciesNet)" if c.is_calibrated_probability else "No (CLIP sim)",
+                    "Model": c.source_model,
                 }
-                for i, c in enumerate(clip_cands)
+                for i, c in enumerate(result.species_candidates[:8])
             ]
         )
         st.dataframe(cand_df, use_container_width=True, hide_index=True)
-        st.caption(
-            "CLIP cosine similarity ranks visual-text similarity across 88 common global & Indian wildlife taxa "
-            "(it is **NOT** a calibrated probability). The bounding box shows a label only when YOLO+CLIP agree "
-            "or when CLIP has clear separation; ambiguous cases abstain as `UNKNOWN WILDLIFE`."
+
+    if result.unknown_crop_paths:
+        st.info(
+            f"Saved **{len(result.unknown_crop_paths)} unknown animal crop(s)** under "
+            "`data/uploads/unknown_crops/` for later expert verification."
         )
-    elif result.detections and any(
-        d.label in {"cow", "horse", "sheep", "dog", "cat", "bear"} for d in result.detections
-    ):
-        is_night = bool(result.quality and (result.quality.is_dark or result.quality.is_grayscale_or_ir_like))
-        low_conf = result.detections[0].score < 0.75
-        if is_night or low_conf:
-            st.warning(
-                "**Out-of-Class Wildlife Warning:** The coarse COCO detector only knows 10 animal "
-                "labels (`bird`, `cat`, `dog`, `horse`, `sheep`, `cow`, `elephant`, `bear`, `zebra`, `giraffe`) "
-                "and the 88-taxon CLIP classifier is not loaded. Wild quadrupeds (e.g., lion, tiger, leopard, deer) "
-                "may be boxed as `cow`/`horse`/`dog`. Treat this box as an **unidentified wildlife region**."
-            )
 
     if result.authenticity:
         if result.authenticity.requires_manual_review:
             st.warning(f"**Authenticity Screening ({result.authenticity.screening_mode}):** {result.authenticity.status} — {result.authenticity.reason}")
         else:
             st.info(f"**Authenticity Screening ({result.authenticity.screening_mode}):** {result.authenticity.status} — {result.authenticity.reason}")
-
-    st.subheader("Detected Regions")
-    if result.detections:
-        rows = []
-        for d in result.detections:
-            interp = interpret_detector_score(d.score)
-            if "Confirmed consensus: " in d.notes:
-                shown_label = d.notes.split("Confirmed consensus: ")[1].split(" (YOLO=")[0]
-            elif "High-confidence detector label: " in d.notes:
-                shown_label = d.notes.split("High-confidence detector label: ")[1].split(" (YOLO=")[0]
-            elif "Abstained:" in d.notes:
-                shown_label = "UNKNOWN WILDLIFE (ambiguous)"
-            elif "Provisional CLIP candidate: " in d.notes:
-                shown_label = d.notes.split("Provisional CLIP candidate: ")[1].split(" (cosine_sim=")[0] + " (provisional)"
-            else:
-                shown_label = "UNKNOWN WILDLIFE"
-            rows.append(
-                {
-                    "Region": f"#{d.region_id}",
-                    "Wildlife Label": shown_label,
-                    "Detector Score": f"{d.score:.3f}",
-                    "Interpretation": interp["band"],
-                    "Box (x1,y1,x2,y2)": f"({d.box.x1:.0f}, {d.box.y1:.0f}, {d.box.x2:.0f}, {d.box.y2:.0f})",
-                    "Edge/Partial": "Yes" if d.is_partial_or_edge else "No",
-                }
-            )
-        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
-        st.caption("Detected regions are NOT guaranteed to be unique individuals or population estimates.")
-    else:
-        st.warning("No animal regions detected above the current threshold.")
 
     # Expandable VIEW MORE DETAILS sections
     ecology = st.session_state.get("last_photo_ecology")

@@ -1,37 +1,30 @@
 # Model Weights Directory
 
-Large model weights (`.onnx`, `.tflite`, `.pt`, `.bin`, `.csv`) are excluded from Git via `.gitignore`.
+Large model weights (`.onnx`, `.tflite`, `.pt`, `.bin`, `.csv`, `.txt`) are excluded from Git via `.gitignore` and auto-downloaded with SHA-256 verification on first run when `WILDWATCH_AUTO_DOWNLOAD_MODELS=true`.
 
-## 1. Object Detection (Animal Regions) — ONNX Runtime CPU
+## 1. Stage A — Animal Detector: Microsoft MegaDetector V6 (`MDV6-yolov10-e`)
+- **File:** `models/megadetector_v6.onnx` (~114 MB)
+- **Source:** `https://huggingface.co/mgranberry/megadetector-v6-yolov10e-320-nhwc-fp16-onnx/resolve/main/model.onnx`
+- **SHA-256:** `986dbefa4e942600596d9bb76f8b206c840f3a3a44564f380bc65fadc0ed9ad1`
+- **Classes:** `animal`, `person`, `vehicle` (never assigns fake species labels during detection)
+- **License:** **AGPL-3.0**
+- **Fallback:** `models/yolov8n.onnx` (~13 MB, SHA-256 `65158dad735be799c2466fa15e260c09558080bd530b42a8d0c3d1b419afd8b5`)
 
-WILD EXPLORER AI prefers **`models/yolo11n.onnx`** if present, and falls back to **`models/yolov8n.onnx`** (automatically downloaded when `WILDWATCH_AUTO_DOWNLOAD_MODELS=true`).
+## 2. Stage B (Primary) — Species Classifier: Google SpeciesNet v4.0.3b
+- **Files:** `models/speciesnet_v403b.onnx` (~214 MB) + `models/speciesnet_labels.txt` (~250 KB, **2,498 global wildlife taxa** with full scientific taxonomy)
+- **Source:** `https://huggingface.co/sasakiuri/speciesnet-v4.0.3b-onnx` (exported from `google/cameratrapai` SpeciesNet v4.0.3b)
+- **Model SHA-256:** `7d345ad09a2132910e6e811c8ccd9c2b08967fe5cb42b0c2213068fd863986f5`
+- **Labels SHA-256:** `e0c41415d9b29dfd6d2e2494205d1197d28595cc6f69cb129495f9827155547e`
+- **License:** **Apache-2.0**
+- **Output:** Calibrated softmax probabilities with hierarchical taxonomic roll-up (`species -> genus -> family -> UNKNOWN`).
 
-- **Format:** Standard Ultralytics YOLO ONNX (`[1, 3, 640, 640]` input, `[1, 84, 8400]` output, 80 COCO classes).
-- **Verified download source (YOLOv8n ONNX, ~13 MB):**
-  `https://huggingface.co/Kalray/yolov8/resolve/main/yolov8n.onnx`
-- **SHA-256 (verified 2026-12-22):**
-  `65158dad735be799c2466fa15e260c09558080bd530b42a8d0c3d1b419afd8b5`
-- **License & Attribution:**
-  Ultralytics YOLOv8 / YOLO11 pretrained weights are released under **AGPL-3.0** (or Ultralytics Enterprise license). If distributing commercially or as a closed-source service, ensure compliance with AGPL-3.0 or obtain an appropriate license. COCO dataset annotations are licensed under CC BY 4.0.
-- **Role & Limitation:**
-  Detects 10 coarse COCO animal classes (`bird`, `cat`, `dog`, `horse`, `sheep`, `cow`, `elephant`, `bear`, `zebra`, `giraffe`). It does **not** perform fine-grained species identification and does **not** cover many reptiles, amphibians, or insects.
+## 3. Stage B (Secondary) — Zero-Shot Fallback: CLIP ViT-B/32 INT8
+- **File:** `models/clip_vision_int8.onnx` (~85 MB) + tracked catalog `data/wildlife_clip_catalog.npz` (166 KB, 88 common global & Indian wildlife taxa)
+- **Source:** `https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/onnx/vision_model_int8.onnx`
+- **SHA-256:** `0ab0c1b3ace708e539633af1744d5a95247fe4e14d3e08ff197ef82a6cb9bd93`
+- **License:** **MIT License**
+- **Role:** Complementary second opinion for non-camera-trap macro taxa (e.g., frogs, butterflies, snakes, lizards) when SpeciesNet returns blank/uncertain.
 
-## 2. Optional Audio Event Model (YAMNet)
-
-- **Class map:** `models/yamnet_class_map.csv` (AudioSet 521 classes, Apache-2.0, from `tensorflow/models`).
-- **ONNX model:** Place an exported `models/yamnet.onnx` in this folder to enable neural audio-event classification. If absent, WILD EXPLORER AI runs honest CPU acoustic DSP analysis (waveform, spectrogram, band energy, bioacoustic vs. broadband noise indicators) and clearly labels neural audio event recognition as `LIMITED_DSP_ONLY`—it never fabricates predictions.
-
-## 3. Zero-Shot Wildlife Candidate Classifier (CLIP ViT-B/32 INT8 ONNX)
-
-To cover **88 common global & Indian wildlife taxa** that COCO lacks (e.g., lion, tiger, leopard, snow leopard, cheetah, deer, sambar, chital, nilgiri tahr, gaur, rhinoceros, wolf, fox, hyena, monkey, peacock, hornbill, crocodile, cobra, frog, butterfly), WILD EXPLORER AI uses a lightweight CPU-only vision encoder paired with a precomputed prompt-ensembled text embedding catalog:
-
-- **Vision Model:** `models/clip_vision_int8.onnx` (~85 MB, auto-downloaded when `WILDWATCH_AUTO_DOWNLOAD_MODELS=true`)
-- **Verified download source:** `https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/onnx/vision_model_int8.onnx`
-- **SHA-256 (verified 2026-12-22):** `0ab0c1b3ace708e539633af1744d5a95247fe4e14d3e08ff197ef82a6cb9bd93`
-- **Precomputed Catalog:** `data/wildlife_clip_catalog.npz` (166 KB, reproducible via `scripts/build_wildlife_catalog.py`)
-- **License:** OpenAI CLIP ViT-B/32 (**MIT License**), quantized ONNX export via `Xenova/clip-vit-base-patch32`.
-- **Important Note:** CLIP cosine similarity is **not** a calibrated species probability; results are shown as provisional rankings requiring verification.
-
-## 4. Optional Specialist Species Classifiers
-
-- **BioCLIP / BirdNET:** Not bundled by default to keep the installation lightweight and PyTorch-free for Intel i3 CPU laptops. See the main `README.md` for optional future integration guidance.
+## 4. Optional Audio Event Model (YAMNet)
+- **Class map:** `models/yamnet_class_map.csv` (AudioSet 521 classes, Apache-2.0)
+- **ONNX weights:** Place `models/yamnet.onnx` here to enable neural audio-event classification. Otherwise audio runs transparently in `LIMITED_DSP_ONLY` mode.

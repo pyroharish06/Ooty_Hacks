@@ -100,7 +100,23 @@ class Settings:
     detection_iou_threshold: float = float(os.getenv("WILDWATCH_DETECTION_IOU_THRESHOLD", "0.45"))
     detection_input_size: int = int(os.getenv("WILDWATCH_INPUT_SIZE", "640"))
 
-    # Zero-shot wildlife candidate classifier (CLIP ViT-B/32 INT8 ONNX, MIT license)
+    # Stage A: Microsoft MegaDetector V6 (primary animal/person/vehicle detector)
+    megadetector_model_filename: str = "megadetector_v6.onnx"
+    megadetector_model_url: str = (
+        "https://huggingface.co/mgranberry/megadetector-v6-yolov10e-320-nhwc-fp16-onnx/resolve/main/model.onnx"
+    )
+
+    # Stage B (Primary): Google SpeciesNet v4.0.3b ONNX (2,498 global wildlife species, Apache-2.0)
+    speciesnet_model_filename: str = "speciesnet_v403b.onnx"
+    speciesnet_model_url: str = (
+        "https://huggingface.co/sasakiuri/speciesnet-v4.0.3b-onnx/resolve/main/speciesnet-v4.0.3b-full_image.onnx"
+    )
+    speciesnet_labels_filename: str = "speciesnet_labels.txt"
+    speciesnet_labels_url: str = (
+        "https://huggingface.co/sasakiuri/speciesnet-v4.0.3b-onnx/resolve/main/labels.txt"
+    )
+
+    # Stage B (Secondary): Zero-shot wildlife candidate classifier (CLIP ViT-B/32 INT8 ONNX, MIT license)
     clip_vision_model_filename: str = "clip_vision_int8.onnx"
     clip_vision_model_url: str = (
         "https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/onnx/vision_model_int8.onnx"
@@ -154,6 +170,18 @@ class Settings:
     @property
     def clip_vision_model_path(self) -> Path:
         return self.models_dir / self.clip_vision_model_filename
+
+    @property
+    def megadetector_model_path(self) -> Path:
+        return self.models_dir / self.megadetector_model_filename
+
+    @property
+    def speciesnet_model_path(self) -> Path:
+        return self.models_dir / self.speciesnet_model_filename
+
+    @property
+    def speciesnet_labels_path(self) -> Path:
+        return self.models_dir / self.speciesnet_labels_filename
 
     @property
     def wildlife_catalog_path(self) -> Path:

@@ -1,13 +1,37 @@
-"""End-to-end photo analysis pipeline."""
+"""Stage A -> Stage B -> Stage C wildlife photo analysis pipeline for WILD EXPLORER AI.
+
+- Stage A (Detection): Microsoft MegaDetector V6 (`MDV6-yolov10-e` ONNX) detects
+  every visible animal region independently (`animal`, `person`, `vehicle`).
+  Falls back to `yolov8n.onnx` only if MDv6 is unavailable.
+  On dark/low-contrast/IR frames, compares original vs. conservatively enhanced
+  (`gamma + CLAHE`) detections and keeps whichever yields stronger evidence.
+
+- Stage B (Species Classification): Google SpeciesNet v4.0.3b ONNX (2,498 global
+  wildlife taxa, calibrated softmax probabilities, full scientific taxonomy) runs
+  independently on EACH detected animal crop (with safe padding).
+  88-taxon CLIP ViT-B/32 INT8 serves as a complementary second opinion for
+  macro/non-camera-trap taxa (e.g., frogs, snakes, butterflies) when SpeciesNet
+  returns blank or low confidence.
+
+- Stage C (Evidence-Based Result): Taxonomic hierarchy roll-up, species-wise
+  counts, separate detection vs. species confidence, saved unknown crops for
+  expert verification, and honest abstention when evidence is insufficient.
+"""
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from collections import Counter
+from typing import Any, Dict, List, Optional
+
+import cv2
+import numpy as np
 
 from config.settings import settings
 from core.contracts import (
+    AnimalDetection,
     IdentificationStatus,
     ImageAnalysisResult,
+    SpeciesCandidate,
     utc_now_iso,
 )
 from core.preprocessing import (
@@ -20,7 +44,7 @@ from core.uncertainty import (
     build_image_uncertainty_explanation,
     default_verification_suggestions,
 )
-from image.animal_detection import MODEL_LICENSE_NOTE, get_detector
+from image.animal_detection import MODEL_LICENSE_NOTE as YOLO_LICENSE_NOTE, get_detector as get_yolo_detector
 from image.authenticity import screen_image_authenticity
 from image.image_processing import (
     assess_image_quality,
@@ -30,7 +54,107 @@ from image.image_processing import (
     load_image_bgr,
     save_image_bgr,
 )
-from image.species_identification import identify_species_candidates
+from image.megadetector import MDV6_LICENSE_NOTE, get_megadetector
+from image.speciesnet_classifier import SPECIESNET_LICENSE_NOTE, get_speciesnet
+
+
+def _determine_lighting_condition(quality) -> str:
+    if quality.brightness_mean < 18.0:
+        return "extremely_dark"
+    if quality.is_grayscale_or_ir_like:
+        return "infrared_or_monochrome"
+    if quality.is_dark:
+        return "low_light_night"
+    return "daylight"
+
+
+def _crop_with_padding(bgr: np.ndarray, det: AnimalDetection, pad_frac: float = 0.12) -> np.ndarray:
+    h, w = bgr.shape[:2]
+    px = max(10, int(det.box.width * pad_frac))
+    py = max(10, int(det.box.height * pad_frac))
+    x1 = max(0, int(det.box.x1) - px)
+    y1 = max(0, int(det.box.y1) - py)
+    x2 = min(w, int(det.box.x2) + px)
+    y2 = min(h, int(det.box.y2) + py)
+    if x2 <= x1 or y2 <= y1:
+        return bgr
+    return bgr[y1:y2, x1:x2]
+
+
+def _classify_crop_stage_b(
+    crop_bgr: np.ndarray,
+    sn_clf,
+    clip_clf,
+) -> Dict[str, Any]:
+    """Run SpeciesNet v4.0.3b first; consult 88-taxon CLIP only if SpeciesNet is blank/weak."""
+    result: Dict[str, Any] = {
+        "best_label": "UNKNOWN",
+        "scientific_name": None,
+        "taxonomic_rank": "unknown",
+        "species_confidence": None,
+        "score_type": "none",
+        "model_used": "none",
+        "candidates": [],
+        "is_calibrated": False,
+        "reason": "",
+    }
+
+    if sn_clf is not None and sn_clf.available:
+        sn_out = sn_clf.classify_with_rollup(crop_bgr, top_k=5)
+        sn_cands: List[SpeciesCandidate] = sn_out["candidates"]
+        best_label = str(sn_out["best_label"])
+        best_prob = float(sn_out["best_prob"])
+        if best_label != "UNKNOWN" and not sn_out["is_blank_or_non_wildlife"]:
+            return {
+                "best_label": best_label,
+                "scientific_name": sn_out["best_scientific"],
+                "taxonomic_rank": str(sn_out["best_rank"]),
+                "species_confidence": best_prob,
+                "score_type": "speciesnet_softmax_prob",
+                "model_used": "SpeciesNet-v4.0.3b",
+                "candidates": sn_cands,
+                "is_calibrated": True,
+                "reason": f"Google SpeciesNet v4.0.3b ({sn_out['best_rank']} rank, p={best_prob:.3f}).",
+            }
+        # Retain SpeciesNet candidates even when uncertain
+        result["candidates"] = sn_cands
+        result["reason"] = (
+            f"SpeciesNet uncertain (non-wildlife prob={sn_out['non_wildlife_prob']:.2f}, "
+            f"top wildlife prob={best_prob:.2f})."
+        )
+
+    # Complementary fallback: 88-taxon CLIP ViT-B/32 INT8 for macro/non-camera-trap taxa
+    # (e.g., tree frogs, butterflies, snakes, lizards)
+    if clip_clf is not None and clip_clf.available:
+        clip_cands = clip_clf.rank_candidates(crop_bgr, top_k=5)
+        if clip_cands:
+            top_c = clip_cands[0]
+            top_sim = float(top_c.raw_score or 0.0)
+            second_sim = float(clip_cands[1].raw_score or 0.0) if len(clip_cands) > 1 else 0.0
+            margin = top_sim - second_sim
+            if top_sim >= 0.26 and margin >= 0.020:
+                return {
+                    "best_label": top_c.common_name,
+                    "scientific_name": top_c.scientific_name,
+                    "taxonomic_rank": top_c.taxonomic_rank,
+                    "species_confidence": top_sim,
+                    "score_type": "clip_cosine_similarity",
+                    "model_used": "CLIP-ViT-B/32-INT8",
+                    "candidates": clip_cands + result["candidates"][:3],
+                    "is_calibrated": False,
+                    "reason": (
+                        f"SpeciesNet was uncertain; CLIP zero-shot candidate '{top_c.common_name}' "
+                        f"(cosine_sim={top_sim:.3f}, margin={margin:.3f}; not calibrated prob)."
+                    ),
+                }
+            if not result["candidates"]:
+                result["candidates"] = clip_cands
+            result["reason"] = (
+                f"{result['reason']} CLIP also ambiguous "
+                f"(top='{top_c.common_name}' {top_sim:.3f}, margin={margin:.3f})."
+            ).strip()
+
+    return result
 
 
 def analyze_image(
@@ -41,7 +165,7 @@ def analyze_image(
     apply_enhancement: bool = True,
     metadata: Optional[Dict[str, Any]] = None,
 ) -> ImageAnalysisResult:
-    """Analyze an uploaded wildlife photograph using ONNX Runtime CPU inference."""
+    """Run complete Stage A -> Stage B -> Stage C wildlife photo intelligence pipeline."""
     obs_id = generate_observation_id("IMG")
     sha256 = compute_sha256(image_bytes)
     ts = utc_now_iso()
@@ -56,7 +180,7 @@ def analyze_image(
             timestamp_utc=ts,
             model_name="none",
             model_status="UNAVAILABLE",
-            model_license=MODEL_LICENSE_NOTE,
+            model_license=MDV6_LICENSE_NOTE,
             detected_regions_count=0,
             identification_status=IdentificationStatus.MODEL_UNAVAILABLE.value,
             errors=[msg],
@@ -66,45 +190,51 @@ def analyze_image(
     orig_path = save_upload_bytes(file_name, image_bytes, subdir="images")
     bgr, _, _ = load_image_bgr(image_bytes)
     quality = assess_image_quality(bgr)
+    lighting = _determine_lighting_condition(quality)
 
-    detector = get_detector()
-    loaded = detector.load()
     conf = settings.detection_conf_threshold if conf_threshold is None else float(conf_threshold)
     iou = settings.detection_iou_threshold if iou_threshold is None else float(iou_threshold)
 
-    if not loaded:
-        authenticity = screen_image_authenticity(image_bytes, bgr, quality)
-        return ImageAnalysisResult(
-            observation_id=obs_id,
-            file_name=file_name,
-            file_sha256=sha256,
-            timestamp_utc=ts,
-            model_name=detector.model_name,
-            model_status="UNAVAILABLE",
-            model_license=MODEL_LICENSE_NOTE,
-            detected_regions_count=0,
-            identification_status=IdentificationStatus.MODEL_UNAVAILABLE.value,
-            uncertainty_explanation=f"Detector unavailable: {detector.status_message}",
-            verification_suggestions=default_verification_suggestions(quality, 0),
-            quality=quality,
-            authenticity=authenticity,
-            original_image_path=str(orig_path),
-            metadata=meta,
-            feature_vector=extract_visual_feature_vector(bgr),
-            errors=[detector.status_message],
-        )
+    # --- STAGE A: Animal Detection (prefer MegaDetector V6, fallback to YOLOv8n) ---
+    md = get_megadetector()
+    use_mdv6 = md.load()
+    if use_mdv6:
+        detector = md
+        det_name = md.model_name
+        det_license = MDV6_LICENSE_NOTE
+    else:
+        detector = get_yolo_detector()
+        if not detector.load():
+            authenticity = screen_image_authenticity(image_bytes, bgr, quality)
+            return ImageAnalysisResult(
+                observation_id=obs_id,
+                file_name=file_name,
+                file_sha256=sha256,
+                timestamp_utc=ts,
+                model_name="unavailable",
+                model_status="UNAVAILABLE",
+                model_license=MDV6_LICENSE_NOTE,
+                detected_regions_count=0,
+                identification_status=IdentificationStatus.MODEL_UNAVAILABLE.value,
+                uncertainty_explanation=f"Detector unavailable: {md.status_message}; {detector.status_message}",
+                verification_suggestions=default_verification_suggestions(quality, 0),
+                quality=quality,
+                authenticity=authenticity,
+                original_image_path=str(orig_path),
+                lighting_condition=lighting,
+                metadata=meta,
+                feature_vector=extract_visual_feature_vector(bgr),
+                errors=[md.status_message, detector.status_message],
+            )
+        det_name = detector.model_name
+        det_license = YOLO_LICENSE_NOTE
 
-    # Run detector on original first; on dark/low-contrast/IR frames, also test
-    # conservative enhancement (gamma + CLAHE) and keep whichever gives stronger evidence.
     det_orig, non_orig = detector.detect(bgr, conf_threshold=conf, iou_threshold=iou)
     infer_bgr = bgr
     detections, non_animal_count = det_orig, non_orig
     meta["inference_source"] = "original"
 
-    needs_lowlight_compare = apply_enhancement and (
-        quality.is_dark or quality.contrast_std < 38.0 or quality.is_grayscale_or_ir_like
-    )
-    if needs_lowlight_compare:
+    if apply_enhancement and (quality.is_dark or quality.contrast_std < 38.0 or quality.is_grayscale_or_ir_like):
         enh_bgr, applied = enhance_image_conservatively(bgr, quality)
         if applied:
             det_enh, non_enh = detector.detect(enh_bgr, conf_threshold=conf, iou_threshold=iou)
@@ -117,114 +247,101 @@ def analyze_image(
             else:
                 meta["inference_source"] = "original (retained over enhanced)"
                 quality.warnings.append(
-                    f"Compared original vs. enhanced inference (orig={score_orig:.2f}, enh={score_enh:.2f}); "
-                    "retained original to avoid unnecessary amplification."
+                    f"Compared original vs. enhanced detections (orig={score_orig:.2f}, enh={score_enh:.2f}); "
+                    "retained original to avoid noise amplification."
                 )
 
-    if quality.brightness_mean < 18.0:
+    if lighting == "extremely_dark":
         quality.warnings.append(
-            f"Extremely dark frame (mean brightness={quality.brightness_mean:.1f}/255). "
-            "Visual detail may be too limited for reliable species identification."
+            f"Extremely dark image (mean brightness={quality.brightness_mean:.1f}/255). "
+            "Reliable species identification may not be possible from captured detail."
         )
 
-    candidates, id_status = identify_species_candidates(detections, detector.model_name)
-    display_labels: dict[int, str] = {}
-
-    def _is_consensus(coco_label: str, clip_name: str, clip_group: str) -> bool:
-        cl = coco_label.lower()
-        cn = clip_name.lower()
-        cg = clip_group.lower()
-        if cl == cn or cl in cn:
-            return True
-        if cl == "bird" and "bird" in cg:
-            return True
-        if cl == "cat" and any(k in cn for k in ("cat", "lion", "tiger", "leopard", "jaguar", "cheetah", "cougar", "lynx")):
-            return True
-        if cl == "dog" and any(k in cn for k in ("dog", "wolf", "fox", "jackal", "dhole", "hyena")):
-            return True
-        return False
-
-    distinctive_coco = {"elephant", "zebra", "giraffe", "bear", "bird"}
-
-    # Zero-shot 88-taxon wildlife candidate ranking (covers lion, tiger, leopard, deer,
-    # reptiles, amphibians, insects, etc. that COCO YOLO cannot name)
+    # --- STAGE B: Load SpeciesNet v4.0.3b (primary) & 88-taxon CLIP (secondary) ---
+    sn_clf = get_speciesnet()
+    sn_ready = sn_clf.load()
+    clip_clf = None
     try:
         from image.wildlife_classifier import get_wildlife_classifier
 
-        clf = get_wildlife_classifier()
-        has_visual_content = quality.contrast_std >= 10.0
-        if (detections or has_visual_content) and clf.load():
-            if detections:
-                h, w = bgr.shape[:2]
-                all_top_clip = []
-                for idx, det in enumerate(detections[:6]):
-                    pad_x = max(8, int(0.06 * det.box.width))
-                    pad_y = max(8, int(0.06 * det.box.height))
-                    cx1 = max(0, int(det.box.x1) - pad_x)
-                    cy1 = max(0, int(det.box.y1) - pad_y)
-                    cx2 = min(w, int(det.box.x2) + pad_x)
-                    cy2 = min(h, int(det.box.y2) + pad_y)
-                    crop = infer_bgr[cy1:cy2, cx1:cx2] if (cx2 > cx1 and cy2 > cy1) else infer_bgr
-                    region_cands = clf.rank_candidates(crop, top_k=5)
-                    if region_cands:
-                        top_c = region_cands[0]
-                        second_sim = region_cands[1].raw_score if len(region_cands) > 1 and region_cands[1].raw_score is not None else 0.0
-                        top_sim = top_c.raw_score if top_c.raw_score is not None else 0.0
-                        margin = top_sim - second_sim
-                        agreed = _is_consensus(det.label, top_c.common_name, top_c.taxonomic_rank)
-
-                        if agreed and top_sim >= 0.23 and (margin >= 0.015 or det.score >= 0.70):
-                            display_labels[det.region_id] = top_c.common_name
-                            det.notes = (
-                                f"Confirmed consensus: {top_c.common_name} "
-                                f"(YOLO='{det.label}' {det.score:.2f} + CLIP sim={top_sim:.3f}, margin={margin:.3f}). "
-                                "Not a guaranteed unique individual."
-                            )
-                            if idx == 0:
-                                id_status = f"{top_c.common_name.upper()} (PROVISIONAL)"
-                        elif top_sim >= 0.26 and margin >= 0.020:
-                            display_labels[det.region_id] = f"{top_c.common_name}?"
-                            det.notes = (
-                                f"Provisional CLIP candidate: {top_c.common_name} "
-                                f"(cosine_sim={top_sim:.3f}, margin={margin:.3f}, raw COCO='{det.label}'). "
-                                "Not a calibrated probability or guaranteed unique individual."
-                            )
-                            if idx == 0:
-                                id_status = f"{top_c.common_name.upper()} (PROVISIONAL)"
-                        elif det.label in distinctive_coco and det.score >= 0.75:
-                            pretty = det.label.title()
-                            display_labels[det.region_id] = pretty
-                            det.notes = (
-                                f"High-confidence detector label: {pretty} "
-                                f"(YOLO='{det.label}' {det.score:.2f}; CLIP top='{top_c.common_name}' {top_sim:.3f})."
-                            )
-                            if idx == 0:
-                                id_status = f"{pretty.upper()} (PROVISIONAL)"
-                        else:
-                            display_labels[det.region_id] = "UNKNOWN WILDLIFE"
-                            det.notes = (
-                                f"Abstained: CLIP top candidates are ambiguous "
-                                f"(top='{top_c.common_name}' {top_sim:.3f}, margin={margin:.3f}; "
-                                f"raw COCO='{det.label}'). Not forcing an unreliable label."
-                            )
-                        if idx == 0:
-                            all_top_clip = region_cands
-                if all_top_clip:
-                    candidates = all_top_clip + candidates
-            else:
-                clip_candidates = clf.rank_candidates(infer_bgr, top_k=5)
-                if clip_candidates:
-                    top_sim = clip_candidates[0].raw_score or 0.0
-                    second_sim = clip_candidates[1].raw_score if len(clip_candidates) > 1 and clip_candidates[1].raw_score is not None else 0.0
-                    margin = top_sim - second_sim
-                    if top_sim >= 0.25:
-                        candidates = clip_candidates + candidates
-                        if top_sim >= 0.27 and margin >= 0.025:
-                            id_status = f"{clip_candidates[0].common_name.upper()} (PROVISIONAL)"
-                        elif id_status == IdentificationStatus.NO_ANIMAL_DETECTED.value:
-                            id_status = IdentificationStatus.UNKNOWN.value
+        clip_clf = get_wildlife_classifier()
+        clip_clf.load()
     except Exception:
-        pass
+        clip_clf = None
+
+    active_models = [det_name]
+    if sn_ready:
+        active_models.append("SpeciesNet-v4.0.3b")
+    if clip_clf and clip_clf.available:
+        active_models.append("CLIP-ViT-B/32-INT8")
+    combined_model_name = " + ".join(active_models)
+    combined_license = f"{det_license} | {SPECIESNET_LICENSE_NOTE}"
+
+    # --- STAGE C: Per-Animal Classification, Taxonomic Roll-Up, Counting ---
+    display_labels: Dict[int, str] = {}
+    species_counter: Counter[str] = Counter()
+    all_candidates: List[SpeciesCandidate] = []
+    unknown_crop_paths: List[str] = []
+
+    if detections:
+        for idx, det in enumerate(detections[:12]):
+            crop = _crop_with_padding(infer_bgr, det, pad_frac=0.14)
+            stage_b = _classify_crop_stage_b(crop, sn_clf, clip_clf)
+            best_label = str(stage_b["best_label"])
+            sci_name = stage_b["scientific_name"]
+            sp_conf = stage_b["species_confidence"]
+            sp_model = stage_b["model_used"]
+            sp_rank = stage_b["taxonomic_rank"]
+            sp_cands = stage_b["candidates"]
+
+            if idx == 0:
+                all_candidates = list(sp_cands)
+
+            if best_label != "UNKNOWN":
+                det.label = best_label
+                det.taxonomy_hint = f"{sci_name or best_label} ({sp_rank})"
+                conf_txt = (
+                    f"p={sp_conf:.2f}" if stage_b["is_calibrated"] else f"sim={sp_conf:.3f}"
+                )
+                display_labels[det.region_id] = f"{best_label} [{conf_txt}]"
+                det.notes = (
+                    f"Species={best_label} | Scientific={sci_name or 'N/A'} | Rank={sp_rank} | "
+                    f"SpeciesScore={conf_txt} ({sp_model}) | DetectionScore={det.score:.2f}. "
+                    f"{stage_b['reason']}"
+                )
+                species_counter[best_label] += 1
+            else:
+                det.label = "UNKNOWN WILDLIFE"
+                display_labels[det.region_id] = "UNKNOWN WILDLIFE"
+                det.notes = (
+                    f"UNKNOWN WILDLIFE | DetectionScore={det.score:.2f} | "
+                    f"Reason: {stage_b['reason'] or 'Insufficient species evidence.'}"
+                )
+                species_counter["UNKNOWN WILDLIFE"] += 1
+                # Save unknown animal crop for future expert verification
+                crop_path = settings.uploads_dir / "unknown_crops" / f"{obs_id}_region{det.region_id}.jpg"
+                save_image_bgr(crop, crop_path)
+                unknown_crop_paths.append(str(crop_path))
+
+        # Primary status reflects most frequent identified species or UNKNOWN
+        identified_only = {k: v for k, v in species_counter.items() if k != "UNKNOWN WILDLIFE"}
+        if identified_only:
+            top_sp = max(identified_only.items(), key=lambda kv: kv[1])[0]
+            id_status = f"{top_sp.upper()} (IDENTIFIED)" if len(identified_only) == 1 else "MULTIPLE SPECIES IDENTIFIED"
+        else:
+            id_status = IdentificationStatus.UNKNOWN.value
+    else:
+        # 0 boxes from Stage A — check full image with Stage B (helps macro frogs/insects/snakes)
+        if quality.contrast_std >= 10.0:
+            stage_b = _classify_crop_stage_b(infer_bgr, sn_clf, clip_clf)
+            all_candidates = list(stage_b["candidates"])
+            if stage_b["best_label"] != "UNKNOWN":
+                id_status = f"{str(stage_b['best_label']).upper()} (WHOLE-IMAGE)"
+                species_counter[str(stage_b["best_label"])] += 1
+            else:
+                id_status = IdentificationStatus.NO_ANIMAL_DETECTED.value
+        else:
+            id_status = IdentificationStatus.NO_ANIMAL_DETECTED.value
 
     annotated_bgr = draw_detections(
         bgr,
@@ -239,34 +356,44 @@ def analyze_image(
 
     top_label = detections[0].label if detections else None
     top_score = detections[0].score if detections else None
-    uncertainty_text = build_image_uncertainty_explanation(
-        detected_count=len(detections),
-        top_label=top_label,
-        top_score=top_score,
-        quality=quality,
-        specialist_available=False,
-    )
-    suggestions = default_verification_suggestions(quality, len(detections))
+    if detections and id_status != IdentificationStatus.UNKNOWN.value:
+        uncertainty_text = (
+            f"Stage A ({det_name}) localized {len(detections)} animal region(s); "
+            f"Stage B classified each crop independently ({combined_model_name}). "
+            "Detection score measures localization only; species score measures taxon likelihood. "
+            "Overlapping or occluded animals may affect total counts."
+        )
+    else:
+        uncertainty_text = build_image_uncertainty_explanation(
+            detected_count=len(detections),
+            top_label=top_label,
+            top_score=top_score,
+            quality=quality,
+            specialist_available=sn_ready,
+        )
 
     return ImageAnalysisResult(
         observation_id=obs_id,
         file_name=file_name,
         file_sha256=sha256,
         timestamp_utc=ts,
-        model_name=detector.model_name,
+        model_name=combined_model_name,
         model_status="READY",
-        model_license=MODEL_LICENSE_NOTE,
+        model_license=combined_license,
         detected_regions_count=len(detections),
         detections=detections,
         non_animal_detections_count=non_animal_count,
-        species_candidates=candidates,
+        species_candidates=all_candidates,
         identification_status=id_status,
         uncertainty_explanation=uncertainty_text,
-        verification_suggestions=suggestions,
+        verification_suggestions=default_verification_suggestions(quality, len(detections)),
         quality=quality,
         authenticity=authenticity,
         annotated_image_path=str(ann_path),
         original_image_path=str(orig_path),
+        species_counts=dict(species_counter),
+        lighting_condition=lighting,
+        unknown_crop_paths=unknown_crop_paths,
         metadata=meta,
         feature_vector=extract_visual_feature_vector(bgr),
         errors=[],
