@@ -266,21 +266,50 @@ def analyze_audio(
         "General acoustic band ratios cannot reliably distinguish overlapping species or mimicry.",
     ]
 
-    # Check if optional YAMNet ONNX is actually installed
-    if yamnet_path.exists() and labels:
-        limitations.append("YAMNet ONNX labels general sound events (AudioSet), not exact species.")
-        model_name = "yamnet.onnx + acoustic_dsp_v1"
+    from audio.yamnet_onnx import get_yamnet
+
+    yamnet = get_yamnet()
+    yamnet_ready = yamnet.load()
+
+    limitations = [
+        "BirdNET species-level bird call model is not installed in this lightweight CPU build.",
+        "General AudioSet sound-event labels (YAMNet) are NOT guaranteed exact species identifications.",
+    ]
+
+    if yamnet_ready:
+        ym_out = yamnet.predict_events(y, sr, score_threshold=0.15)
+        ym_events = ym_out["events"]
+        ym_env = ym_out["environmental"]
+        model_name = "yamnet.onnx (AudioSet-521) + acoustic_dsp_v1"
         model_status = "READY"
+        if ym_events:
+            events = ym_events
+            env_sounds = ym_env
+            bio_events = [e for e in events if e.category == "biological"]
+            if bio_events:
+                id_status = IdentificationStatus.UNKNOWN.value
+                uncertainty = (
+                    f"YAMNet ONNX detected {len(bio_events)} biological sound event(s) and "
+                    f"{len(env_sounds)} environmental/background event(s). General sound-event "
+                    "labels support overlapping sources but are not exact species-level proof."
+                )
+            else:
+                id_status = IdentificationStatus.ENVIRONMENTAL_NOISE.value
+                uncertainty = (
+                    "YAMNet ONNX detected environmental or non-biological sounds only. "
+                    "Not forced into an animal category."
+                )
+        else:
+            events, env_sounds, id_status, uncertainty = _classify_audio_dsp(y, sr, features)
     else:
         limitations.insert(
             0,
-            "YAMNet ONNX weights (models/yamnet.onnx) are not installed; running transparent "
-            "CPU DSP spectral analysis only (`LIMITED_DSP_ONLY`). No species predictions are fabricated.",
+            "YAMNet ONNX weights (models/yamnet.onnx) unavailable; running transparent "
+            "CPU DSP spectral analysis only (`LIMITED_DSP_ONLY`). No predictions fabricated.",
         )
         model_name = "acoustic_dsp_v1 (SciPy STFT/Welch)"
         model_status = "LIMITED_DSP_ONLY"
-
-    events, env_sounds, id_status, uncertainty = _classify_audio_dsp(y, sr, features)
+        events, env_sounds, id_status, uncertainty = _classify_audio_dsp(y, sr, features)
 
     candidates: List[SpeciesCandidate] = []
     if id_status == IdentificationStatus.UNKNOWN.value:

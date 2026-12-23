@@ -53,3 +53,17 @@ def test_spectrogram_rendering_produces_png():
     png = render_waveform_and_spectrogram(mono, rate)
     assert png.startswith(b"\x89PNG")
     assert len(png) > 5000
+
+
+def test_yamnet_onnx_loads_and_infers():
+    from audio.yamnet_onnx import get_yamnet
+
+    ym = get_yamnet()
+    assert ym.load() is True, f"YAMNet ONNX should load: {ym.status_message}"
+    sr = 16000
+    t = np.linspace(0, 1.5, int(sr * 1.5), endpoint=False)
+    y = (0.4 * np.sin(2 * np.pi * 2400 * t)).astype(np.float32)
+    out = ym.predict_events(y, sr, score_threshold=0.05)
+    assert "events" in out
+    assert "top_scores" in out
+    assert len(out["top_scores"]) == 10

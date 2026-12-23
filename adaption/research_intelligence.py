@@ -131,3 +131,27 @@ def call_adaption_responses_api(
         }
     except Exception as exc:
         return _local_research_synthesis(payload, status="API_ERROR_FALLBACK", error=str(exc))
+
+
+RESEARCH_WORKFLOWS = {
+    "WILDLIFE RESEARCHER": "Interpret animal identification evidence, taxonomy, habitat, range, conservation status, and alternatives.",
+    "AUDIO INTERPRETER": "Interpret detected sound events, candidate species, overlapping sound sources, and acoustic uncertainty.",
+    "EVIDENCE VERIFIER": "Compare independent photo and audio results; distinguish nearby animals from photographed subjects without inventing metadata.",
+    "MEDIA AUTHENTICITY ANALYST": "Explain authenticity-screening signals, warning signs, and provenance limits without claiming forensic certainty.",
+    "ECOLOGICAL RESEARCHER": "Compare observations with sourced biodiversity references and highlight unusual detections without unsupported claims.",
+    "SCIENTIFIC REPORT GENERATOR": "Generate a structured scientific report with summary, photo/audio findings, authenticity, agreement, taxonomy, ecology, limitations, and sources.",
+}
+
+
+def run_research_workflow(
+    workflow_name: str,
+    payload: Dict[str, Any],
+    client: Optional[AdaptionClient] = None,
+) -> Dict[str, Any]:
+    """Run one of the 6 named Adaption AI research workflows."""
+    role = workflow_name.strip().upper()
+    role_desc = RESEARCH_WORKFLOWS.get(role, RESEARCH_WORKFLOWS["SCIENTIFIC REPORT GENERATOR"])
+    enriched = {"workflow_role": role, "workflow_objective": role_desc, **payload}
+    out = call_adaption_responses_api(enriched, client=client)
+    out["workflow"] = role
+    return out

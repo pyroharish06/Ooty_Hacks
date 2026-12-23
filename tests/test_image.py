@@ -52,9 +52,8 @@ def test_authenticity_never_rejects_ir_night_images():
     bgr, _, _ = load_image_bgr(img_bytes)
     quality = assess_image_quality(bgr)
     auth = screen_image_authenticity(img_bytes, bgr, quality)
-    assert auth.screening_mode == "EXPERIMENTAL"
+    assert auth.status == "UNCERTAIN"
     assert auth.should_count_as_verified_observation is True
-    assert auth.status != AuthenticityCategory.ILLUSTRATION.value
 
 
 def test_authenticity_flags_ai_metadata_marker():
@@ -67,9 +66,25 @@ def test_authenticity_flags_ai_metadata_marker():
     bgr, _, _ = load_image_bgr(png_bytes)
     quality = assess_image_quality(bgr)
     auth = screen_image_authenticity(png_bytes, bgr, quality)
-    assert auth.status == AuthenticityCategory.POSSIBLY_AI.value
+    assert auth.status == "AI_GENERATED_POSSIBLE"
     assert auth.requires_manual_review is True
     assert auth.should_count_as_verified_observation is False
+
+
+def test_authenticity_rejects_cartoon_before_wildlife_pipeline():
+    from image.authenticity import CARTOON_REJECTION_MESSAGE
+
+    # Flat saturated blocks mimicking a cartoon / vector illustration
+    cartoon = np.zeros((320, 320, 3), dtype=np.uint8)
+    cartoon[:, :160] = (0, 220, 255)   # bright yellow flat fill
+    cartoon[:, 160:] = (255, 60, 20)   # bright blue flat fill
+    cartoon[80:240, 80:240] = (20, 20, 250)  # bright red flat fill
+    img_bytes = _make_jpeg_bytes(cartoon)
+    res = analyze_image("cartoon_lion.jpg", img_bytes)
+    assert res.authenticity is not None
+    assert res.authenticity.status == "CARTOON_OR_ILLUSTRATION"
+    assert res.model_status == "REJECTED_CARTOON"
+    assert CARTOON_REJECTION_MESSAGE in res.errors
 
 
 def test_feature_vector_normalized():

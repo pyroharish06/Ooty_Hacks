@@ -210,6 +210,35 @@ def analyze_image(
     quality = assess_image_quality(bgr)
     lighting = _determine_lighting_condition(bgr, quality)
 
+    # --- MEDIA AUTHENTICITY GATE (runs BEFORE wildlife identification) ---
+    authenticity = screen_image_authenticity(image_bytes, bgr, quality)
+    if authenticity.status == "CARTOON_OR_ILLUSTRATION" and not meta.get("allow_demo_cartoon"):
+        from image.authenticity import CARTOON_REJECTION_MESSAGE
+
+        return ImageAnalysisResult(
+            observation_id=obs_id,
+            file_name=file_name,
+            file_sha256=sha256,
+            timestamp_utc=ts,
+            model_name="authenticity_gate_v2",
+            model_status="REJECTED_CARTOON",
+            model_license="Built-in metadata & heuristic screening",
+            detected_regions_count=0,
+            identification_status="REJECTED — CARTOON_OR_ILLUSTRATION",
+            uncertainty_explanation=CARTOON_REJECTION_MESSAGE + " " + authenticity.reason,
+            verification_suggestions=[
+                "Upload a genuine wildlife photograph (JPEG/PNG/WEBP).",
+                "Illustrations, cartoons, and 3D renders are excluded from biodiversity records.",
+            ],
+            quality=quality,
+            authenticity=authenticity,
+            original_image_path=str(orig_path),
+            lighting_condition=lighting,
+            metadata=meta,
+            feature_vector=extract_visual_feature_vector(bgr),
+            errors=[CARTOON_REJECTION_MESSAGE],
+        )
+
     conf = settings.detection_conf_threshold if conf_threshold is None else float(conf_threshold)
     iou = settings.detection_iou_threshold if iou_threshold is None else float(iou_threshold)
 
