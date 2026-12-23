@@ -1,19 +1,17 @@
 # WILD EXPLORER AI — Run Instructions
 
 ## 1. Prerequisites
-- Python **3.10–3.12** (CPU-only supported; **no GPU or PyTorch required**)
-- ~1 GB free disk space for cached ONNX model weights (~440 MB total)
+- Python **3.10–3.12**
 
-## 2. Clone & Install
+## 2. Installation & Setup
 ```bash
 git clone https://github.com/pyroharish06/Ooty_Hacks.git
 cd Ooty_Hacks
 git fetch origin && git checkout wildwatch-final-submission
 python3 -m venv .venv
-source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
-pip install --upgrade pip
+source .venv/bin/activate
 pip install -r requirements.txt
-cp -n .env.example .env          # Windows: copy .env.example .env
+cp .env.example .env
 ```
 
 ## 3. Configure Adaption Labs AI (Optional)

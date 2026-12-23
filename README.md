@@ -100,7 +100,7 @@ Implemented modules:
 
 ---
 
-## Installation & Quick Start (Local / GitHub Codespaces)
+## Installation & Setup
 
 ```bash
 git clone https://github.com/pyroharish06/Ooty_Hacks.git
@@ -108,9 +108,8 @@ cd Ooty_Hacks
 git fetch origin && git checkout wildwatch-final-submission
 python3 -m venv .venv
 source .venv/bin/activate
-pip install --upgrade pip
 pip install -r requirements.txt
-cp -n .env.example .env
+cp .env.example .env
 ```
 
 Launch the app:
