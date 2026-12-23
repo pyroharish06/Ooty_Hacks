@@ -4,7 +4,7 @@ Large model weights (`.onnx`, `.tflite`, `.pt`, `.bin`, `.csv`) are excluded fro
 
 ## 1. Object Detection (Animal Regions) — ONNX Runtime CPU
 
-WILDWATCH AI prefers **`models/yolo11n.onnx`** if present, and falls back to **`models/yolov8n.onnx`** (automatically downloaded when `WILDWATCH_AUTO_DOWNLOAD_MODELS=true`).
+WILD EXPLORER AI prefers **`models/yolo11n.onnx`** if present, and falls back to **`models/yolov8n.onnx`** (automatically downloaded when `WILDWATCH_AUTO_DOWNLOAD_MODELS=true`).
 
 - **Format:** Standard Ultralytics YOLO ONNX (`[1, 3, 640, 640]` input, `[1, 84, 8400]` output, 80 COCO classes).
 - **Verified download source (YOLOv8n ONNX, ~13 MB):**
@@ -19,11 +19,11 @@ WILDWATCH AI prefers **`models/yolo11n.onnx`** if present, and falls back to **`
 ## 2. Optional Audio Event Model (YAMNet)
 
 - **Class map:** `models/yamnet_class_map.csv` (AudioSet 521 classes, Apache-2.0, from `tensorflow/models`).
-- **ONNX model:** Place an exported `models/yamnet.onnx` in this folder to enable neural audio-event classification. If absent, WILDWATCH AI runs honest CPU acoustic DSP analysis (waveform, spectrogram, band energy, bioacoustic vs. broadband noise indicators) and clearly labels neural audio event recognition as `LIMITED_DSP_ONLY`—it never fabricates predictions.
+- **ONNX model:** Place an exported `models/yamnet.onnx` in this folder to enable neural audio-event classification. If absent, WILD EXPLORER AI runs honest CPU acoustic DSP analysis (waveform, spectrogram, band energy, bioacoustic vs. broadband noise indicators) and clearly labels neural audio event recognition as `LIMITED_DSP_ONLY`—it never fabricates predictions.
 
 ## 3. Zero-Shot Wildlife Candidate Classifier (CLIP ViT-B/32 INT8 ONNX)
 
-To cover **88 common global & Indian wildlife taxa** that COCO lacks (e.g., lion, tiger, leopard, snow leopard, cheetah, deer, sambar, chital, nilgiri tahr, gaur, rhinoceros, wolf, fox, hyena, monkey, peacock, hornbill, crocodile, cobra, frog, butterfly), WILDWATCH AI uses a lightweight CPU-only vision encoder paired with a precomputed prompt-ensembled text embedding catalog:
+To cover **88 common global & Indian wildlife taxa** that COCO lacks (e.g., lion, tiger, leopard, snow leopard, cheetah, deer, sambar, chital, nilgiri tahr, gaur, rhinoceros, wolf, fox, hyena, monkey, peacock, hornbill, crocodile, cobra, frog, butterfly), WILD EXPLORER AI uses a lightweight CPU-only vision encoder paired with a precomputed prompt-ensembled text embedding catalog:
 
 - **Vision Model:** `models/clip_vision_int8.onnx` (~85 MB, auto-downloaded when `WILDWATCH_AUTO_DOWNLOAD_MODELS=true`)
 - **Verified download source:** `https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/onnx/vision_model_int8.onnx`

@@ -16,7 +16,7 @@ def render_about() -> None:
     st.header("About & Technical Information")
     st.markdown(
         """
-        **WILDWATCH AI** is a scientifically responsible, CPU-friendly multimodal biodiversity
+        **WILD EXPLORER AI** is a scientifically responsible, CPU-friendly multimodal biodiversity
         discovery prototype built for **Ooty Hacks 2026 — Mission 02: Beyond the Canopy**.
 
         ### Core Design Principles

@@ -78,14 +78,15 @@ def _save_photo_record(
 
 
 def render_photo(storage: DatabaseStorage) -> None:
-    st.header("Photo Analysis")
+    st.title("WILD EXPLORER AI")
     st.caption(
-        "Real CPU-only ONNX Runtime YOLO object detection (no PyTorch required). "
-        "Separates animal detection, species candidate ranking, and authenticity screening."
+        "Global Biodiversity Discovery & Wildlife Intelligence Platform · "
+        "Primary Photo Analysis Workspace (CPU-only ONNX Runtime)"
     )
 
+    st.subheader("Upload a Wildlife Photograph")
     uploaded = st.file_uploader(
-        "Upload a wildlife photograph (JPG, JPEG, PNG, WEBP)",
+        "Drag and drop or browse a wildlife image (JPG, JPEG, PNG, WEBP)",
         type=["jpg", "jpeg", "png", "webp"],
         key="photo_uploader",
     )
@@ -101,11 +102,15 @@ def render_photo(storage: DatabaseStorage) -> None:
         lon_raw = m3.text_input("Longitude (optional)", placeholder="e.g., 76.70")
 
     if not uploaded:
-        st.info("Upload an image to run detection, quality checks, authenticity screening, and ecological context lookup.")
+        st.info(
+            "Ready for analysis — upload any wildlife photograph above to run multi-animal "
+            "detection, 88-taxon zero-shot candidate ranking, honest uncertainty screening, "
+            "image authenticity checks, and ecological context lookup."
+        )
         return
 
     file_bytes = uploaded.getvalue()
-    if st.button("Analyze Photograph", type="primary"):
+    if st.button("Analyze Photo", type="primary", use_container_width=True):
         lat = float(lat_raw) if lat_raw.strip() else None
         lon = float(lon_raw) if lon_raw.strip() else None
         meta = {"habitat": habitat.strip() or None, "has_gps": lat is not None and lon is not None}
@@ -144,7 +149,7 @@ def render_photo(storage: DatabaseStorage) -> None:
 
     result = st.session_state.get("last_photo_result")
     if result is None or result.file_name != uploaded.name:
-        st.image(file_bytes, caption="Uploaded preview (click 'Analyze Photograph' to run inference)", use_container_width=True)
+        st.image(file_bytes, caption="Original image preview — click 'Analyze Photo' to run inference", use_container_width=True)
         return
 
     if result.errors:

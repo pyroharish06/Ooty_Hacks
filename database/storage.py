@@ -1,4 +1,4 @@
-"""Lightweight SQLite persistence layer for WILDWATCH AI.
+"""Lightweight SQLite persistence layer for WILD EXPLORER AI.
 
 Stores real observations, unknown observation feature vectors for clustering,
 and generated alerts. Never stores API keys or unmasked sensitive coordinates.

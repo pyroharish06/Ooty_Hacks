@@ -1,1 +1,1 @@
-"""WILDWATCH AI configuration package."""
+"""WILD EXPLORER AI configuration package."""

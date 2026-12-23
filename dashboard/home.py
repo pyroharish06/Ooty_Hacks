@@ -12,8 +12,8 @@ from image.animal_detection import get_detector
 
 
 def render_home(storage: DatabaseStorage) -> None:
-    st.title("WILDWATCH AI")
-    st.caption("Global Biodiversity Discovery & Wildlife Monitoring · Ooty Hacks 2026 (Mission 02: Beyond the Canopy)")
+    st.title("WILD EXPLORER AI")
+    st.caption("Global Biodiversity Discovery & Wildlife Intelligence Platform · Ooty Hacks 2026 (Mission 02: Beyond the Canopy)")
 
     metrics = get_dashboard_metrics(storage)
 

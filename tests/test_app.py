@@ -30,4 +30,16 @@ def test_ecological_context_unknown_does_not_hallucinate():
 def test_app_module_imports_cleanly():
     import app
 
-    assert len(app.PAGES) == 11
+    assert app.PAGES == (
+        "PHOTO ANALYSIS",
+        "AUDIO ANALYSIS",
+        "COMBINED ANALYSIS",
+        "THE GHOST POPULATION",
+        "BIODIVERSITY MONITORING",
+        "UNKNOWN OBSERVATIONS",
+        "OBSERVATION HISTORY",
+        "SPECIES DATABASE",
+        "ABOUT",
+    )
+    assert app.PAGES[0] == "PHOTO ANALYSIS"
+    assert "THE GHOST POPULATION" in app.PAGES

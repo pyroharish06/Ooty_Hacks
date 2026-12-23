@@ -14,7 +14,7 @@ from core.contracts import (
     ImageAnalysisResult,
 )
 
-SYSTEM_PROMPT = """You are a scientific biodiversity monitoring assistant for WILDWATCH AI.
+SYSTEM_PROMPT = """You are a scientific biodiversity intelligence assistant for WILD EXPLORER AI.
 Rules:
 1. ONLY use facts, labels, scores, and metadata explicitly provided in the JSON payload.
 2. NEVER invent species identities, confidence values, habitats, locations, migration events, or model outputs.

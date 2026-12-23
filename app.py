@@ -1,5 +1,6 @@
-"""WILDWATCH AI — Main Streamlit Application Entry Point.
+"""WILD EXPLORER AI — Main Streamlit Application Entry Point.
 
+Global Biodiversity Discovery & Wildlife Intelligence Platform
 Ooty Hacks 2026 | Mission 02: Beyond the Canopy
 """
 
@@ -9,30 +10,26 @@ import streamlit as st
 
 from config.settings import settings
 from dashboard.about import render_about
-from dashboard.alerts import render_alerts
 from dashboard.audio import render_audio
 from dashboard.biodiversity import render_biodiversity
 from dashboard.combined import render_combined
 from dashboard.ghost_population import render_ghost_population
 from dashboard.history import render_history
-from dashboard.home import render_home
 from dashboard.photo import render_photo
 from dashboard.species import render_species
 from dashboard.unknown import render_unknown
 from database.storage import DatabaseStorage
 
 PAGES = (
-    "Home Dashboard",
-    "Photo Analysis",
-    "Audio Analysis",
-    "Combined Photo + Audio",
-    "Ghost Population (Bonus Mission)",
-    "Biodiversity Monitoring",
-    "Observation History",
-    "Unknown Species & Pattern Discovery",
-    "Alerts",
-    "Species Database",
-    "About and Technical Information",
+    "PHOTO ANALYSIS",
+    "AUDIO ANALYSIS",
+    "COMBINED ANALYSIS",
+    "THE GHOST POPULATION",
+    "BIODIVERSITY MONITORING",
+    "UNKNOWN OBSERVATIONS",
+    "OBSERVATION HISTORY",
+    "SPECIES DATABASE",
+    "ABOUT",
 )
 
 
@@ -44,7 +41,7 @@ def get_storage() -> DatabaseStorage:
 
 def main() -> None:
     st.set_page_config(
-        page_title="WILDWATCH AI — Biodiversity Monitoring",
+        page_title="WILD EXPLORER AI — Global Biodiversity Discovery & Wildlife Intelligence Platform",
         page_icon="🌿",
         layout="wide",
         initial_sidebar_state="expanded",
@@ -53,34 +50,30 @@ def main() -> None:
     storage = get_storage()
 
     with st.sidebar:
-        st.markdown("## 🌿 WILDWATCH AI")
-        st.caption("Global Biodiversity Discovery & Wildlife Monitoring")
+        st.markdown("## 🌿 WILD EXPLORER AI")
+        st.caption("Global Biodiversity Discovery & Wildlife Intelligence Platform")
         st.divider()
-        page = st.radio("Navigation", PAGES, label_visibility="collapsed")
+        page = st.radio("Navigation", PAGES, index=0, label_visibility="collapsed")
         st.divider()
-        st.caption("CPU-First · ONNX Runtime · Honest Uncertainty")
+        st.caption("CPU-First · ONNX Runtime · Honest Uncertainty · Offline-Ready")
 
-    if page == "Home Dashboard":
-        render_home(storage)
-    elif page == "Photo Analysis":
+    if page == "PHOTO ANALYSIS":
         render_photo(storage)
-    elif page == "Audio Analysis":
+    elif page == "AUDIO ANALYSIS":
         render_audio(storage)
-    elif page == "Combined Photo + Audio":
+    elif page == "COMBINED ANALYSIS":
         render_combined(storage)
-    elif page == "Ghost Population (Bonus Mission)":
+    elif page == "THE GHOST POPULATION":
         render_ghost_population()
-    elif page == "Biodiversity Monitoring":
+    elif page == "BIODIVERSITY MONITORING":
         render_biodiversity(storage)
-    elif page == "Observation History":
-        render_history(storage)
-    elif page == "Unknown Species & Pattern Discovery":
+    elif page == "UNKNOWN OBSERVATIONS":
         render_unknown(storage)
-    elif page == "Alerts":
-        render_alerts(storage)
-    elif page == "Species Database":
+    elif page == "OBSERVATION HISTORY":
+        render_history(storage)
+    elif page == "SPECIES DATABASE":
         render_species()
-    elif page == "About and Technical Information":
+    elif page == "ABOUT":
         render_about()
 
 

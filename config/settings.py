@@ -1,4 +1,4 @@
-"""Centralized configuration for WILDWATCH AI.
+"""Centralized configuration for WILD EXPLORER AI.
 
 Reads settings from environment variables, optional .env file, and
 Streamlit secrets without ever hardcoding API credentials.
