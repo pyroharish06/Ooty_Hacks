@@ -145,7 +145,7 @@ class Settings:
     adaption_api_base_url: str = os.getenv(
         "ADAPTION_API_BASE_URL", "https://api.prod.adaptionlabs.ai/api/v1"
     )
-    adaption_model: str = os.getenv("ADAPTION_MODEL", "adaption-default")
+    adaption_model: str = os.getenv("ADAPTION_MODEL", "gemma-4-31b-it")
 
     @property
     def adaption_api_key(self) -> str:
