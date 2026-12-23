@@ -132,24 +132,40 @@ def render_photo(storage: DatabaseStorage) -> None:
                 metadata=meta,
             )
 
-        top_label = result.detections[0].label if result.detections else ""
-        ecology = get_ecological_context(top_label) if top_label else None
-        report = generate_adaption_report(photo=result, ecology=ecology)
-        _save_photo_record(
-            storage,
-            result,
-            lat=lat,
-            lon=lon,
-            habitat=habitat.strip(),
-            sensitive=bool(ecology and ecology.sensitive_location_warning),
-        )
-        st.session_state["last_photo_result"] = result
-        st.session_state["last_photo_ecology"] = ecology
-        st.session_state["last_photo_report"] = report
+        if result.model_status == "REJECTED_CARTOON":
+            st.session_state["last_photo_result"] = result
+            st.session_state["last_photo_ecology"] = None
+            st.session_state["last_photo_report"] = None
+        else:
+            top_label = result.detections[0].label if result.detections else ""
+            ecology = get_ecological_context(top_label) if top_label else None
+            report = generate_adaption_report(photo=result, ecology=ecology)
+            _save_photo_record(
+                storage,
+                result,
+                lat=lat,
+                lon=lon,
+                habitat=habitat.strip(),
+                sensitive=bool(ecology and ecology.sensitive_location_warning),
+            )
+            st.session_state["last_photo_result"] = result
+            st.session_state["last_photo_ecology"] = ecology
+            st.session_state["last_photo_report"] = report
 
     result = st.session_state.get("last_photo_result")
     if result is None or result.file_name != uploaded.name:
         st.image(file_bytes, caption="Original image preview — click 'Analyze Photo' to run inference", use_container_width=True)
+        return
+
+    if result.model_status == "REJECTED_CARTOON":
+        from image.authenticity import CARTOON_REJECTION_MESSAGE
+
+        st.image(file_bytes, caption="Rejected Upload (not analyzed as wildlife)", use_container_width=True)
+        st.error(CARTOON_REJECTION_MESSAGE)
+        if result.authenticity:
+            st.warning(f"**Reason:** {result.authenticity.reason}")
+            with st.expander("VIEW MORE DETAILS — Authenticity Category Scores"):
+                st.json(result.authenticity.to_dict())
         return
 
     if result.errors:

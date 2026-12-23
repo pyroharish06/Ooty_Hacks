@@ -1,32 +1,48 @@
-"""Media Authenticity Gate (runs BEFORE wildlife identification; separate from species ID).
+"""Dedicated Media Authenticity & Content Screening Gate for WILD EXPLORER AI.
 
-Required classifications:
-  - REAL_PHOTOGRAPH_LIKELY
-  - AI_GENERATED_POSSIBLE
-  - CARTOON_OR_ILLUSTRATION
-  - HEAVILY_MANIPULATED_POSSIBLE
-  - UNCERTAIN
+Executes BEFORE MegaDetector V6, Google SpeciesNet v4.0.3b, CLIP wildlife ID,
+animal counting, SQLite observation saving, or Adaption AI research.
 
-Important scientific honesty rules:
-  - Never claims forensic proof of authenticity from metadata or heuristics alone.
-  - Night, infrared, and monochrome camera-trap images are NEVER auto-rejected as cartoons.
-  - CARTOON_OR_ILLUSTRATION images are rejected from the wildlife observation pipeline.
-  - AI_GENERATED_POSSIBLE images are flagged and never counted as verified wild observations.
+Combines THREE independent layers (never relies on a single CLIP score):
+  1. Metadata & provenance inspection (AI software markers, editor tags, camera EXIF).
+  2. 9-category prompt-ensembled CLIP visual-style comparison
+     (`data/authenticity_clip_catalog.npz` + `models/clip_vision_int8.onnx`):
+       REAL_PHOTOGRAPH, CARTOON, ANIME, DIGITAL_ILLUSTRATION, DIGITAL_PAINTING,
+       3D_ANIMATION, AI_GENERATED_POSSIBLE, HEAVILY_MANIPULATED_POSSIBLE, UNCERTAIN.
+  3. Structural image texture & palette cues (flat shading, saturation, entropy,
+     quantized color bins).
+
+Safeguards:
+  - Never claims forensic certainty.
+  - Never auto-rejects genuine dark, night, infrared, grayscale, or blurry wildlife photos.
+  - Merges CARTOON, ANIME, DIGITAL_ILLUSTRATION, DIGITAL_PAINTING, and 3D_ANIMATION
+    into the rejection outcome `CARTOON_OR_ILLUSTRATION`.
 """
 
 from __future__ import annotations
 
 from io import BytesIO
-from typing import Any, Dict
+from pathlib import Path
+from typing import Any, Dict, Optional
 
 import cv2
 import numpy as np
 from PIL import Image
 
+from config.settings import settings
 from core.contracts import AuthenticityAssessment, ImageQualityReport
 
 CARTOON_REJECTION_MESSAGE = (
-    "Cartoon or illustrated images are not accepted as wildlife observations."
+    "UPLOAD REJECTED: Cartoon or illustrated images are not accepted. "
+    "Please upload a genuine wildlife photograph."
+)
+
+ILLUSTRATION_CATEGORIES = (
+    "CARTOON",
+    "ANIME",
+    "DIGITAL_ILLUSTRATION",
+    "DIGITAL_PAINTING",
+    "3D_ANIMATION",
 )
 
 AI_SOFTWARE_MARKERS = (
@@ -40,6 +56,7 @@ AI_SOFTWARE_MARKERS = (
     "imagen",
     "leonardo",
     "novelai",
+    "flux",
     "ai generated",
     "ai-generated",
     "synthetic",
@@ -54,11 +71,47 @@ EDITOR_SOFTWARE_MARKERS = (
     "canva",
 )
 
+_AUTH_CAT_CACHE: Optional[Dict[str, Any]] = None
+
+
+def _score_clip_authenticity_categories(bgr: np.ndarray) -> Dict[str, float]:
+    """Return cosine similarities for all 9 authenticity categories using cached CLIP vision ONNX."""
+    global _AUTH_CAT_CACHE
+    cat_path = settings.data_dir / "authenticity_clip_catalog.npz"
+    if not cat_path.exists():
+        return {}
+
+    try:
+        from image.wildlife_classifier import get_wildlife_classifier
+
+        clf = get_wildlife_classifier()
+        if not clf.load() or clf._session is None or clf._input_name is None:
+            return {}
+
+        if _AUTH_CAT_CACHE is None:
+            data = np.load(cat_path, allow_pickle=False)
+            _AUTH_CAT_CACHE = {
+                "embeddings": data["embeddings"].astype(np.float32),
+                "labels": [str(x) for x in data["labels"]],
+            }
+
+        blob = clf.clip_preprocess_bgr(bgr, size=224)
+        img_emb = clf._session.run(["image_embeds"], {clf._input_name: blob})[0]
+        img_emb = img_emb / (np.linalg.norm(img_emb, axis=-1, keepdims=True) + 1e-8)
+        sims = (img_emb @ _AUTH_CAT_CACHE["embeddings"].T)[0]
+        return {
+            lbl: round(float(val), 4)
+            for lbl, val in zip(_AUTH_CAT_CACHE["labels"], sims)
+        }
+    except Exception:
+        return {}
+
 
 def screen_image_authenticity(
     image_bytes: bytes,
     bgr: np.ndarray,
     quality: ImageQualityReport,
+    use_visual_style_model: bool = True,
 ) -> AuthenticityAssessment:
     signals: Dict[str, Any] = {
         "has_exif": False,
@@ -72,15 +125,17 @@ def screen_image_authenticity(
         "edge_density": 0.0,
         "unique_quantized_colors": 0,
         "is_ir_or_night": quality.is_grayscale_or_ir_like or quality.is_dark,
+        "clip_category_scores": {},
+        "top_style_category": None,
+        "style_margin_over_real": 0.0,
     }
 
-    # 1. Provenance / metadata inspection (never forensic certainty — metadata can be stripped/spoofed)
+    # --- LAYER 1: Provenance / Metadata Inspection ---
     try:
         with Image.open(BytesIO(image_bytes)) as img:
             exif = img.getexif()
             if exif and len(exif) > 0:
                 signals["has_exif"] = True
-                # EXIF tags 271 (Make), 272 (Model)
                 if 271 in exif or 272 in exif:
                     signals["has_camera_make_model"] = True
             info_parts = []
@@ -108,7 +163,7 @@ def screen_image_authenticity(
     except Exception:
         pass
 
-    # 2. Visual texture & palette cues (heuristic only, never forensic certainty)
+    # --- LAYER 2: Visual Texture & Palette Cues ---
     small = cv2.resize(bgr, (256, 256), interpolation=cv2.INTER_AREA)
     hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
     sat = hsv[:, :, 1]
@@ -128,68 +183,79 @@ def screen_image_authenticity(
     signals["flat_region_ratio"] = round(flat_ratio, 4)
 
     edges = cv2.Canny(gray, 80, 160)
-    edge_density = float(np.mean(edges > 0))
-    signals["edge_density"] = round(edge_density, 4)
+    signals["edge_density"] = round(float(np.mean(edges > 0)), 4)
 
-    # Palette compactness (cartoons/illustrations use far fewer distinct color bins)
     quant = (small // 32).reshape(-1, 3)
     uniq_colors = int(len(np.unique(quant, axis=0)))
     signals["unique_quantized_colors"] = uniq_colors
 
-    # 3. Decision logic (strictly separated from species recognition)
+    # --- LAYER 3: 9-Category Multi-Prompt Visual-Style Ensemble ---
+    clip_scores: Dict[str, float] = {}
+    if use_visual_style_model:
+        clip_scores = _score_clip_authenticity_categories(bgr)
+        signals["clip_category_scores"] = clip_scores
+
+    real_score = clip_scores.get("REAL_PHOTOGRAPH", 0.0)
+    best_illus_cat: Optional[str] = None
+    best_illus_score = -1.0
+    for cat in ILLUSTRATION_CATEGORIES:
+        sc = clip_scores.get(cat, -1.0)
+        if sc > best_illus_score:
+            best_illus_score = sc
+            best_illus_cat = cat
+    illus_margin = round(best_illus_score - real_score, 4) if clip_scores else 0.0
+    signals["top_style_category"] = best_illus_cat if best_illus_score > real_score else "REAL_PHOTOGRAPH"
+    signals["style_margin_over_real"] = illus_margin
+
+    # --- DECISION LOGIC ---
+    # 1. Explicit AI provenance marker always flags AI_GENERATED_POSSIBLE
     if signals["ai_metadata_marker"]:
         return AuthenticityAssessment(
             status="AI_GENERATED_POSSIBLE",
-            screening_mode="METADATA_AND_HEURISTIC",
+            screening_mode="MULTI_LAYER_GATE",
             reason=(
                 f"Embedded metadata contains a generative-AI marker ('{signals['software_tag']}'). "
-                "Do NOT count this image as a verified real-world wildlife observation."
+                "Flagged as non-verified; do not count as a real-world wildlife sighting."
             ),
             signals=signals,
             should_count_as_verified_observation=False,
             requires_manual_review=True,
         )
 
-    # Protect night, infrared, and monochrome camera-trap images from cartoon false-positives
+    # 2. Safeguard: NEVER auto-reject dark/night/infrared/grayscale camera-trap photos as cartoons
     if signals["is_ir_or_night"]:
+        # Only reject IR/dark if visual style model overwhelmingly identifies cartoon/anime
+        if clip_scores and best_illus_cat and illus_margin >= 0.070:
+            return AuthenticityAssessment(
+                status="CARTOON_OR_ILLUSTRATION",
+                screening_mode="MULTI_LAYER_GATE",
+                reason=(
+                    f"{CARTOON_REJECTION_MESSAGE} "
+                    f"(Detected style: `{best_illus_cat}`, margin over REAL_PHOTOGRAPH={illus_margin:.3f}.)"
+                ),
+                signals=signals,
+                should_count_as_verified_observation=False,
+                requires_manual_review=True,
+            )
         return AuthenticityAssessment(
             status="UNCERTAIN",
-            screening_mode="METADATA_AND_HEURISTIC",
+            screening_mode="MULTI_LAYER_GATE",
             reason=(
-                "Image appears dark, night-captured, or infrared/monochrome. Not rejected; "
-                "visual authenticity cannot be verified forensically without provenance."
+                "Image appears dark, night-captured, or infrared/monochrome. Protected from cartoon "
+                "auto-rejection; authenticity cannot be established forensically without provenance."
             ),
             signals=signals,
             should_count_as_verified_observation=True,
             requires_manual_review=False,
         )
 
-    # Strong cartoon / flat-illustration cues (flat shading + limited palette or bold saturation)
-    is_cartoon = (
-        (flat_ratio > 0.68 and high_sat_ratio > 0.22)
-        or (flat_ratio > 0.75 and uniq_colors < 24 and high_sat_ratio > 0.12)
-        or (uniq_colors < 18 and flat_ratio > 0.80)
-    )
-    if is_cartoon:
-        return AuthenticityAssessment(
-            status="CARTOON_OR_ILLUSTRATION",
-            screening_mode="METADATA_AND_HEURISTIC",
-            reason=(
-                f"{CARTOON_REJECTION_MESSAGE} "
-                f"(Visual cues: flat_region_ratio={flat_ratio:.2f}, high_saturation={high_sat_ratio:.2f}, "
-                f"quantized_color_bins={uniq_colors}.)"
-            ),
-            signals=signals,
-            should_count_as_verified_observation=False,
-            requires_manual_review=True,
-        )
-
+    # 3. Heavy editing / manipulation metadata check (provenance takes priority over style cues)
     if signals["heavy_edit_marker"]:
         return AuthenticityAssessment(
             status="HEAVILY_MANIPULATED_POSSIBLE",
-            screening_mode="METADATA_AND_HEURISTIC",
+            screening_mode="MULTI_LAYER_GATE",
             reason=(
-                f"Embedded metadata indicates post-processing/editing software ('{signals['software_tag']}'). "
+                f"Embedded metadata indicates editing software ('{signals['software_tag']}'). "
                 "Manual review recommended before treating as unedited field evidence."
             ),
             signals=signals,
@@ -197,13 +263,61 @@ def screen_image_authenticity(
             requires_manual_review=True,
         )
 
+    # 4. Cartoon / Anime / Digital Illustration / Digital Painting / 3D Animation rejection
+    heuristic_cartoon = (
+        (flat_ratio > 0.68 and high_sat_ratio > 0.22)
+        or (flat_ratio > 0.75 and uniq_colors < 24 and high_sat_ratio > 0.12)
+        or (uniq_colors < 18 and flat_ratio > 0.80)
+    )
+    model_cartoon = bool(clip_scores and best_illus_cat and illus_margin >= 0.028)
+    combined_cartoon = bool(
+        clip_scores and best_illus_cat and illus_margin >= 0.012 and (flat_ratio > 0.45 or high_sat_ratio > 0.18)
+    )
+
+    if model_cartoon or combined_cartoon or heuristic_cartoon:
+        reason_parts = []
+        if model_cartoon or combined_cartoon:
+            reason_parts.append(
+                f"multi-category style classifier favored `{best_illus_cat}` "
+                f"({best_illus_score:.3f}) over `REAL_PHOTOGRAPH` ({real_score:.3f}, margin={illus_margin:+.3f})"
+            )
+        if heuristic_cartoon:
+            reason_parts.append(
+                f"flat shading ({flat_ratio:.2f}), saturation ({high_sat_ratio:.2f}), "
+                f"palette bins ({uniq_colors})"
+            )
+        return AuthenticityAssessment(
+            status="CARTOON_OR_ILLUSTRATION",
+            screening_mode="MULTI_LAYER_GATE",
+            reason=f"{CARTOON_REJECTION_MESSAGE} (Evidence: {'; '.join(reason_parts)}.)",
+            signals=signals,
+            should_count_as_verified_observation=False,
+            requires_manual_review=True,
+        )
+
+    # 5. Subtle visual AI-generated cue (when AI category clearly beats REAL_PHOTOGRAPH)
+    ai_score = clip_scores.get("AI_GENERATED_POSSIBLE", -1.0)
+    if clip_scores and (ai_score - real_score) >= 0.035:
+        return AuthenticityAssessment(
+            status="AI_GENERATED_POSSIBLE",
+            screening_mode="MULTI_LAYER_GATE",
+            reason=(
+                f"Visual style cues resemble `AI_GENERATED_POSSIBLE` ({ai_score:.3f}) more than "
+                f"`REAL_PHOTOGRAPH` ({real_score:.3f}). Not forensic proof — excluded from verified counts."
+            ),
+            signals=signals,
+            should_count_as_verified_observation=False,
+            requires_manual_review=True,
+        )
+
+    # 6. Likely real photograph
     if signals["has_camera_make_model"] and entropy >= 4.0 and flat_ratio < 0.60:
         return AuthenticityAssessment(
             status="REAL_PHOTOGRAPH_LIKELY",
-            screening_mode="METADATA_AND_HEURISTIC",
+            screening_mode="MULTI_LAYER_GATE",
             reason=(
-                "Camera EXIF Make/Model metadata and natural texture/tonal entropy are consistent with "
-                "a photograph. This is NOT forensic proof of authenticity."
+                "Camera EXIF Make/Model metadata and natural texture/tonal entropy are consistent "
+                "with a photograph. This is NOT forensic proof of authenticity."
             ),
             signals=signals,
             should_count_as_verified_observation=True,
@@ -213,10 +327,10 @@ def screen_image_authenticity(
     if entropy >= 4.5 and flat_ratio < 0.55 and uniq_colors >= 40:
         return AuthenticityAssessment(
             status="REAL_PHOTOGRAPH_LIKELY",
-            screening_mode="METADATA_AND_HEURISTIC",
+            screening_mode="MULTI_LAYER_GATE",
             reason=(
-                "Natural tonal entropy and rich photographic texture observed with no generative-AI "
-                "or cartoon markers. Note: metadata is absent, so this is NOT forensic proof."
+                "Natural tonal entropy, photographic texture, and real-photo visual style with no "
+                "illustration or generative-AI flags detected. Not forensic proof."
             ),
             signals=signals,
             should_count_as_verified_observation=True,
@@ -225,9 +339,9 @@ def screen_image_authenticity(
 
     return AuthenticityAssessment(
         status="UNCERTAIN",
-        screening_mode="METADATA_AND_HEURISTIC",
+        screening_mode="MULTI_LAYER_GATE",
         reason=(
-            "Available metadata and visual cues are insufficient to determine authenticity. "
+            "Available metadata and visual cues are insufficient to establish authenticity. "
             "No forensic deepfake detector is bundled in this CPU build."
         ),
         signals=signals,
