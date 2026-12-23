@@ -52,9 +52,8 @@ def test_authenticity_never_rejects_ir_night_images():
     bgr, _, _ = load_image_bgr(img_bytes)
     quality = assess_image_quality(bgr)
     auth = screen_image_authenticity(img_bytes, bgr, quality)
-    assert auth.screening_mode == "EXPERIMENTAL"
+    assert auth.status == "UNCERTAIN"
     assert auth.should_count_as_verified_observation is True
-    assert auth.status != AuthenticityCategory.ILLUSTRATION.value
 
 
 def test_authenticity_flags_ai_metadata_marker():
@@ -67,9 +66,25 @@ def test_authenticity_flags_ai_metadata_marker():
     bgr, _, _ = load_image_bgr(png_bytes)
     quality = assess_image_quality(bgr)
     auth = screen_image_authenticity(png_bytes, bgr, quality)
-    assert auth.status == AuthenticityCategory.POSSIBLY_AI.value
+    assert auth.status == "AI_GENERATED_POSSIBLE"
     assert auth.requires_manual_review is True
     assert auth.should_count_as_verified_observation is False
+
+
+def test_authenticity_rejects_cartoon_before_wildlife_pipeline():
+    from image.authenticity import CARTOON_REJECTION_MESSAGE
+
+    # Flat saturated blocks mimicking a cartoon / vector illustration
+    cartoon = np.zeros((320, 320, 3), dtype=np.uint8)
+    cartoon[:, :160] = (0, 220, 255)   # bright yellow flat fill
+    cartoon[:, 160:] = (255, 60, 20)   # bright blue flat fill
+    cartoon[80:240, 80:240] = (20, 20, 250)  # bright red flat fill
+    img_bytes = _make_jpeg_bytes(cartoon)
+    res = analyze_image("cartoon_lion.jpg", img_bytes)
+    assert res.authenticity is not None
+    assert res.authenticity.status == "CARTOON_OR_ILLUSTRATION"
+    assert res.model_status == "REJECTED_CARTOON"
+    assert CARTOON_REJECTION_MESSAGE in res.errors
 
 
 def test_feature_vector_normalized():
@@ -124,3 +139,27 @@ def test_clip_wildlife_classifier_runs():
     assert len(cands) == 5
     assert all(c.score_type == "clip_cosine_similarity" for c in cands)
     assert all(c.is_calibrated_probability is False for c in cands)
+
+
+def test_megadetector_v6_loads_and_runs():
+    from image.megadetector import get_megadetector
+
+    md = get_megadetector()
+    assert md.load() is True, f"MDv6 should load: {md.status_message}"
+    blank = np.full((480, 640, 3), 120, dtype=np.uint8)
+    dets, non_anim = md.detect(blank, conf_threshold=0.25)
+    assert dets == []
+    assert non_anim == 0
+
+
+def test_speciesnet_v403b_loads_and_rolls_up():
+    from image.speciesnet_classifier import get_speciesnet
+
+    sn = get_speciesnet()
+    assert sn.load() is True, f"SpeciesNet should load: {sn.status_message}"
+    assert len(sn._labels) == 2498
+    blank = np.full((480, 480, 3), 120, dtype=np.uint8)
+    out = sn.classify_with_rollup(blank, top_k=5)
+    assert "candidates" in out
+    assert "best_label" in out
+    assert "non_wildlife_prob" in out

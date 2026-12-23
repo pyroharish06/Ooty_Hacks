@@ -25,6 +25,7 @@ data/cache/
 data/samples/
 !data/README.md
 !data/wildlife_clip_catalog.npz
+!data/authenticity_clip_catalog.npz
 !data/ghost_population/
 !data/ghost_population/*.csv
 

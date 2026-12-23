@@ -32,14 +32,41 @@ def test_app_module_imports_cleanly():
 
     assert app.PAGES == (
         "PHOTO ANALYSIS",
-        "AUDIO ANALYSIS",
-        "COMBINED ANALYSIS",
+        "SOUND ANALYSIS",
+        "PHOTO + AUDIO VERIFICATION",
+        "MEDIA AUTHENTICITY CHECK",
         "THE GHOST POPULATION",
         "BIODIVERSITY MONITORING",
         "UNKNOWN OBSERVATIONS",
         "OBSERVATION HISTORY",
         "SPECIES DATABASE",
+        "SCIENTIFIC VALIDATION",
         "ABOUT",
     )
     assert app.PAGES[0] == "PHOTO ANALYSIS"
+    assert "MEDIA AUTHENTICITY CHECK" in app.PAGES
     assert "THE GHOST POPULATION" in app.PAGES
+
+
+def test_adaptive_data_auditor_flags_synthetic():
+    from adaption.adaptive_data import audit_all_project_datasets
+
+    summary = audit_all_project_datasets()
+    assert summary["tables_audited"] == 6
+    assert all(t["is_synthetic"] is True for t in summary["tables"])
+    assert all(t["usable_as_independent_real_world_test"] is False for t in summary["tables"])
+
+
+def test_research_intelligence_offline_fallback():
+    from adaption.client import AdaptionClient
+    from adaption.research_intelligence import RESEARCH_WORKFLOWS, run_research_workflow
+
+    assert len(RESEARCH_WORKFLOWS) == 6
+    out = run_research_workflow(
+        "EVIDENCE VERIFIER",
+        {"photo_analysis": {"file_name": "test.jpg", "detected_regions_count": 1}},
+        client=AdaptionClient(api_key=""),
+    )
+    assert out["status"] == "OFFLINE_NO_API_KEY"
+    assert out["workflow"] == "EVIDENCE VERIFIER"
+    assert out["credits_consumed"] == 0

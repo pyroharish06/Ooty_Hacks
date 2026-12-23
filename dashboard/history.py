@@ -38,6 +38,7 @@ def render_history(storage: DatabaseStorage) -> None:
                 "Regions": r["detected_regions_count"],
                 "Label": r["primary_label"],
                 "Status": r["identification_status"],
+                "Verification": r.get("verification_status", "unverified"),
                 "Location": r["location_masked"] or "Not provided",
             }
             for r in rows
@@ -48,6 +49,18 @@ def render_history(storage: DatabaseStorage) -> None:
     selected_id = st.selectbox("Inspect observation", [r["observation_id"] for r in rows])
     selected = storage.get_observation(selected_id)
     if selected:
+        v1, v2 = st.columns([2, 1])
+        new_status = v1.selectbox(
+            "Expert Verification Status",
+            ["unverified", "needs_review", "expert_confirmed", "rejected"],
+            index=["unverified", "needs_review", "expert_confirmed", "rejected"].index(
+                selected.get("verification_status", "unverified")
+            ),
+        )
+        if v2.button("Save Verification"):
+            storage.update_verification_status(selected_id, new_status)
+            st.success(f"Updated {selected_id} to `{new_status}`.")
+            st.rerun()
         with st.expander(f"Full JSON Record — {selected_id}", expanded=False):
             st.json(selected)
         if st.button(f"Delete {selected_id}"):

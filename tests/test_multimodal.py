@@ -87,4 +87,25 @@ def test_coarse_bird_possible_match():
         events=[SoundEvent("High-frequency tonal signal (possible bird or insect vocalization)", "unknown_biological", 0.0, 1.0, None, "dsp")],
     )
     res = compare_photo_and_audio_evidence(_photo(p_det), aud)
-    assert res.status == EvidenceMatchStatus.POSSIBLE_MATCH.value
+    assert res.status == EvidenceMatchStatus.MATCHING.value
+
+
+def test_elephant_photo_with_bird_audio_returns_possible_nearby():
+    p_det = [AnimalDetection(1, 0, "African Elephant", 0.96, BoundingBox(10, 10, 200, 200))]
+    aud = _audio(
+        IdentificationStatus.UNKNOWN.value,
+        events=[SoundEvent("Bird vocalization, bird call, bird song [bird:general_bird]", "biological", 0.0, 1.5, 0.72, "yamnet.onnx")],
+    )
+    res = compare_photo_and_audio_evidence(_photo(p_det), aud)
+    assert res.status == EvidenceMatchStatus.POSSIBLE_NEARBY_ANIMAL.value
+    assert "not fake" in res.explanation.lower()
+
+
+def test_elephant_photo_with_elephant_audio_matches():
+    p_det = [AnimalDetection(1, 0, "African Elephant", 0.96, BoundingBox(10, 10, 200, 200))]
+    aud = _audio(
+        IdentificationStatus.UNKNOWN.value,
+        events=[SoundEvent("Elephant [mammal:elephant]", "biological", 0.0, 1.5, 0.80, "yamnet.onnx")],
+    )
+    res = compare_photo_and_audio_evidence(_photo(p_det), aud)
+    assert res.status == EvidenceMatchStatus.MATCHING.value

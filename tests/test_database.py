@@ -44,6 +44,9 @@ def test_sqlite_save_query_duplicate_delete(tmp_path: Path):
     db.acknowledge_alert(alert_id)
     assert len(db.list_alerts(include_acknowledged=False)) == 0
 
+    assert db.update_verification_status("IMG-TEST01", "expert_confirmed") is True
+    assert db.get_observation("IMG-TEST01")["verification_status"] == "expert_confirmed"
+
     assert db.delete_observation("IMG-TEST01") is True
     assert db.get_observation("IMG-TEST01") is None
 

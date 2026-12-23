@@ -56,6 +56,7 @@ class DatabaseStorage:
                     evidence_match_status TEXT,
                     is_unknown INTEGER NOT NULL DEFAULT 1,
                     is_verified_observation INTEGER NOT NULL DEFAULT 0,
+                    verification_status TEXT NOT NULL DEFAULT 'unverified',
                     location_masked TEXT,
                     payload_json TEXT NOT NULL
                 );
@@ -85,7 +86,28 @@ class DatabaseStorage:
                 );
                 """
             )
+            cols = {r[1] for r in conn.execute("PRAGMA table_info(observations)").fetchall()}
+            if "verification_status" not in cols:
+                conn.execute(
+                    "ALTER TABLE observations ADD COLUMN verification_status TEXT NOT NULL DEFAULT 'unverified'"
+                )
             conn.commit()
+
+    def update_verification_status(self, observation_id: str, status: str) -> bool:
+        allowed = {"unverified", "expert_confirmed", "rejected", "needs_review"}
+        if status not in allowed:
+            raise ValueError(f"Invalid verification status '{status}'. Allowed: {sorted(allowed)}")
+        with self._connect() as conn:
+            cur = conn.execute(
+                """
+                UPDATE observations
+                SET verification_status = ?, is_verified_observation = ?
+                WHERE observation_id = ?
+                """,
+                (status, 1 if status == "expert_confirmed" else 0, observation_id),
+            )
+            conn.commit()
+            return cur.rowcount > 0
 
     def find_duplicate_by_hash(self, file_sha256: str, input_type: str) -> Optional[Dict[str, Any]]:
         if not file_sha256:

@@ -180,6 +180,9 @@ class ImageAnalysisResult:
     authenticity: Optional[AuthenticityAssessment] = None
     annotated_image_path: Optional[str] = None
     original_image_path: Optional[str] = None
+    species_counts: Dict[str, int] = field(default_factory=dict)
+    lighting_condition: str = "unknown"
+    unknown_crop_paths: List[str] = field(default_factory=list)
     metadata: Dict[str, Any] = field(default_factory=dict)
     feature_vector: List[float] = field(default_factory=list)
     errors: List[str] = field(default_factory=list)
@@ -204,6 +207,9 @@ class ImageAnalysisResult:
             "authenticity": self.authenticity.to_dict() if self.authenticity else None,
             "annotated_image_path": self.annotated_image_path,
             "original_image_path": self.original_image_path,
+            "species_counts": dict(self.species_counts),
+            "lighting_condition": self.lighting_condition,
+            "unknown_crop_paths": list(self.unknown_crop_paths),
             "metadata": dict(self.metadata),
             "feature_vector": list(self.feature_vector),
             "errors": list(self.errors),

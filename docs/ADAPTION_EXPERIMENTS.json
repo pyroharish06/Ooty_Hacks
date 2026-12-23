@@ -1,0 +1,232 @@
+{
+  "note": "Controlled local experiments on organizer-provided synthetic CAL data. No hosted Adaption AutoScientist job was launched (ADAPTION_API_KEY not configured; 0 credits consumed).",
+  "best_model_by_cv_auc": "LogisticRegression_Standardized",
+  "cal_audit": {
+    "total_sites": 120,
+    "cal_sites": 60,
+    "blind_sites": 60,
+    "species_count": 10,
+    "waves": [
+      "W0",
+      "W1",
+      "W2",
+      "W3"
+    ]
+  },
+  "dataset_quality_summary": {
+    "tables_audited": 6,
+    "tables": [
+      {
+        "dataset_name": "ghost_population/sites.csv",
+        "rows": 120,
+        "columns": [
+          "site_id",
+          "region",
+          "elevation_m",
+          "initial_canopy",
+          "initial_isolation",
+          "audit_cost"
+        ],
+        "exact_duplicates": 0,
+        "key_duplicates": 0,
+        "missing_values_total": 0,
+        "missing_by_column": {},
+        "label_column": "region",
+        "class_imbalance_ratio": 1.0,
+        "top_label_counts": {
+          "CENTRAL": 40,
+          "NORTH": 40,
+          "SOUTH": 40
+        },
+        "is_synthetic": true,
+        "usable_as_independent_real_world_test": false
+      },
+      {
+        "dataset_name": "ghost_population/species.csv",
+        "rows": 10,
+        "columns": [
+          "species_id",
+          "guild",
+          "audio_suitability",
+          "camera_suitability",
+          "conservation_weight"
+        ],
+        "exact_duplicates": 0,
+        "key_duplicates": 0,
+        "missing_values_total": 0,
+        "missing_by_column": {},
+        "label_column": "guild",
+        "class_imbalance_ratio": 1.0,
+        "top_label_counts": {
+          "canopy_bird": 2,
+          "ground_mammal": 2,
+          "amphibian": 2,
+          "nocturnal_mammal": 2,
+          "understory_bird": 2
+        },
+        "is_synthetic": true,
+        "usable_as_independent_real_world_test": false
+      },
+      {
+        "dataset_name": "ghost_population/habitat_by_wave.csv",
+        "rows": 492,
+        "columns": [
+          "site_id",
+          "wave",
+          "canopy_fraction",
+          "fragmentation",
+          "disturbance_index",
+          "water_availability"
+        ],
+        "exact_duplicates": 12,
+        "key_duplicates": 12,
+        "missing_values_total": 45,
+        "missing_by_column": {
+          "canopy_fraction": 6,
+          "fragmentation": 14,
+          "disturbance_index": 10,
+          "water_availability": 15
+        },
+        "label_column": null,
+        "class_imbalance_ratio": null,
+        "top_label_counts": {},
+        "is_synthetic": true,
+        "usable_as_independent_real_world_test": false
+      },
+      {
+        "dataset_name": "ghost_population/surveys.csv",
+        "rows": 5864,
+        "columns": [
+          "survey_id",
+          "site_id",
+          "wave",
+          "replicate",
+          "modality",
+          "scheduled_minutes",
+          "active_minutes",
+          "noise_index",
+          "obstruction_index",
+          "rain_index",
+          "firmware",
+          "time_of_day"
+        ],
+        "exact_duplicates": 104,
+        "key_duplicates": 104,
+        "missing_values_total": 485,
+        "missing_by_column": {
+          "active_minutes": 57,
+          "noise_index": 130,
+          "obstruction_index": 155,
+          "rain_index": 143
+        },
+        "label_column": "modality",
+        "class_imbalance_ratio": 170.06,
+        "top_label_counts": {
+          "audio": 2891,
+          "camera": 2884,
+          " camera ": 29,
+          "audio ": 22,
+          "camera ": 21,
+          " audio ": 17
+        },
+        "is_synthetic": true,
+        "usable_as_independent_real_world_test": false
+      },
+      {
+        "dataset_name": "ghost_population/detector_outputs.csv",
+        "rows": 58637,
+        "columns": [
+          "survey_id",
+          "species_id",
+          "reported_detection",
+          "model_score",
+          "event_count"
+        ],
+        "exact_duplicates": 1037,
+        "key_duplicates": 1037,
+        "missing_values_total": 14771,
+        "missing_by_column": {
+          "reported_detection": 4799,
+          "model_score": 5184,
+          "event_count": 4788
+        },
+        "label_column": "reported_detection",
+        "class_imbalance_ratio": 1459.52,
+        "top_label_counts": {
+          "0": 45245,
+          "1": 8380,
+          "false": 182,
+          "true": 31
+        },
+        "is_synthetic": true,
+        "usable_as_independent_real_world_test": false
+      },
+      {
+        "dataset_name": "ghost_population/reference_occupancy.csv",
+        "rows": 2400,
+        "columns": [
+          "site_id",
+          "species_id",
+          "wave",
+          "occupied"
+        ],
+        "exact_duplicates": 0,
+        "key_duplicates": 0,
+        "missing_values_total": 0,
+        "missing_by_column": {},
+        "label_column": "occupied",
+        "class_imbalance_ratio": 1.01,
+        "top_label_counts": {
+          "0": 1207,
+          "1": 1193
+        },
+        "is_synthetic": true,
+        "usable_as_independent_real_world_test": false
+      }
+    ],
+    "real_validation_images_count": 5,
+    "real_validation_images": [
+      "amphibian.jpg",
+      "bird.jpg",
+      "deer.jpg",
+      "leopard.jpg",
+      "lion.jpg"
+    ],
+    "note": "The Ghost Population CSVs are organizer-provided synthetic benchmark datasets (labeled is_synthetic=True) and are never treated as real-world field photos."
+  },
+  "experiments": [
+    {
+      "experiment_name": "LogisticRegression_Standardized",
+      "backend": "local_scikit_learn (offline)",
+      "training_split": "CAL only (60 sites, 2,400 rows, 5-fold GroupKFold by site_id)",
+      "blind_leakage_checked": true,
+      "roc_auc": 0.9268,
+      "brier_score": 0.106,
+      "f1_at_0_5": 0.8537,
+      "runtime_ms": 110.9,
+      "adaption_credits_consumed": 0
+    },
+    {
+      "experiment_name": "RandomForest_200_depth8",
+      "backend": "local_scikit_learn (offline)",
+      "training_split": "CAL only (60 sites, 2,400 rows, 5-fold GroupKFold by site_id)",
+      "blind_leakage_checked": true,
+      "roc_auc": 0.9236,
+      "brier_score": 0.1098,
+      "f1_at_0_5": 0.8412,
+      "runtime_ms": 4793.9,
+      "adaption_credits_consumed": 0
+    },
+    {
+      "experiment_name": "HistGradientBoosting_lr0.06",
+      "backend": "local_scikit_learn (offline)",
+      "training_split": "CAL only (60 sites, 2,400 rows, 5-fold GroupKFold by site_id)",
+      "blind_leakage_checked": true,
+      "roc_auc": 0.9226,
+      "brier_score": 0.1104,
+      "f1_at_0_5": 0.8488,
+      "runtime_ms": 1424.8,
+      "adaption_credits_consumed": 0
+    }
+  ]
+}

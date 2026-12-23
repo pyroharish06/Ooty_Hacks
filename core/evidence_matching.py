@@ -164,24 +164,73 @@ def compare_photo_and_audio_evidence(
             limitations=limitations,
         )
 
-    # Case 4: Coarse compatibility check (e.g., photo bird + high-freq tonal audio)
-    if "bird" in photo_labels and any(
-        "bird" in e.label.lower() for e in audio.sound_events if e.category == "unknown_biological"
-    ):
-        matching_signals.append(
-            "Photo shows coarse class 'bird' and audio shows tonal energy in a bird/insect frequency band."
-        )
+    # Case 4: Semantic group check (handles e.g. Elephant photo + Bird audio -> POSSIBLE NEARBY ANIMAL,
+    # and matching photo/audio groups -> MATCH / POSSIBLE MATCH)
+    def _photo_group(labels: List[str]) -> str:
+        joined = " ".join(labels)
+        if any(k in joined for k in ("elephant", "loxodonta", "elephas")):
+            return "elephant"
+        if any(k in joined for k in ("lion", "tiger", "leopard", "jaguar", "cheetah", "panthera", "cat", "puma")):
+            return "big_cat"
+        if any(k in joined for k in ("bird", "eagle", "owl", "peacock", "peafowl", "parrot", "crow", "heron", "monal", "aves")):
+            return "bird"
+        if any(k in joined for k in ("deer", "cervidae", "chital", "sambar", "elk")):
+            return "deer"
+        if any(k in joined for k in ("wolf", "dog", "fox", "jackal", "canis")):
+            return "canid"
+        if any(k in joined for k in ("frog", "toad", "anura")):
+            return "amphibian"
+        return "other"
+
+    def _audio_groups(events) -> set:
+        grps = set()
+        for e in events:
+            if e.category == "environmental_noise":
+                continue
+            low = e.label.lower()
+            if "elephant" in low:
+                grps.add("elephant")
+            elif any(k in low for k in ("roaring", "roar", "tiger", "lion", "big_cat")):
+                grps.add("big_cat")
+            elif any(k in low for k in ("bird", "owl", "eagle", "crow", "parrot", "peacock", "chirp", "tweet")):
+                grps.add("bird")
+            elif any(k in low for k in ("wolf", "howl", "dog", "bark")):
+                grps.add("canid")
+            elif any(k in low for k in ("frog", "toad", "croak")):
+                grps.add("amphibian")
+            elif any(k in low for k in ("cricket", "cicada", "bee", "insect", "buzz")):
+                grps.add("insect")
+        return grps
+
+    p_grp = _photo_group(photo_labels + [c.common_name.lower() for c in photo.species_candidates[:2]])
+    a_grps = _audio_groups(audio.sound_events)
+    if p_grp != "other" and a_grps:
+        if p_grp in a_grps:
+            return EvidenceComparison(
+                status=EvidenceMatchStatus.MATCHING.value if len(a_grps) == 1 else EvidenceMatchStatus.POSSIBLE_MATCH.value,
+                photo_summary=photo_summary,
+                audio_summary=audio_summary,
+                explanation=(
+                    f"Independent photo evidence ('{p_grp}') and audio sound-event evidence "
+                    f"({sorted(a_grps)}) are compatible with the same animal group."
+                ),
+                matching_signals=[f"Both modalities indicate '{p_grp}'."],
+                conflicting_signals=[],
+                metadata_used=present_meta,
+                missing_metadata=missing_meta,
+                limitations=limitations,
+            )
         return EvidenceComparison(
-            status=EvidenceMatchStatus.POSSIBLE_MATCH.value,
+            status=EvidenceMatchStatus.POSSIBLE_NEARBY_ANIMAL.value,
             photo_summary=photo_summary,
             audio_summary=audio_summary,
             explanation=(
-                "Evidence is coarsely compatible, but neither modality provides a verified "
-                "species-level ID in this CPU-only build. Another bird or insect nearby could "
-                "produce the same acoustic band energy."
+                f"Photograph indicates '{p_grp}' while audio indicates {sorted(a_grps)}. "
+                "Different animals commonly share the same habitat—this suggests a nearby "
+                "animal vocalizing off-camera, NOT fake or manipulated media."
             ),
-            matching_signals=matching_signals,
-            conflicting_signals=[],
+            matching_signals=[],
+            conflicting_signals=[f"Photo group '{p_grp}' differs from audio group(s) {sorted(a_grps)}."],
             metadata_used=present_meta,
             missing_metadata=missing_meta,
             limitations=limitations,
