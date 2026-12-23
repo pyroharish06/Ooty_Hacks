@@ -1,0 +1,228 @@
+{
+  "summary": {
+    "total_evaluated": 15,
+    "by_condition": {
+      "day": {
+        "n": 5,
+        "top1_correct": 4,
+        "top5_correct": 5,
+        "top1_accuracy": 0.8,
+        "top5_accuracy": 1.0,
+        "mean_inference_ms": 412.4
+      },
+      "night_dark": {
+        "n": 5,
+        "top1_correct": 4,
+        "top5_correct": 5,
+        "top1_accuracy": 0.8,
+        "top5_accuracy": 1.0,
+        "mean_inference_ms": 249.0
+      },
+      "ir_monochrome": {
+        "n": 5,
+        "top1_correct": 5,
+        "top5_correct": 5,
+        "top1_accuracy": 1.0,
+        "top5_accuracy": 1.0,
+        "mean_inference_ms": 231.1
+      }
+    }
+  },
+  "results": [
+    {
+      "ground_truth": "lion",
+      "condition": "day",
+      "predicted_top1": "Lion",
+      "id_status": "LION (PROVISIONAL)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "regions_detected": 1,
+      "model_used": "yolov8n.onnx + clip_vision_int8.onnx",
+      "raw_clip_score": 0.2863,
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 1031.4
+    },
+    {
+      "ground_truth": "lion",
+      "condition": "night_dark",
+      "predicted_top1": "Cheetah",
+      "id_status": "CHEETAH (PROVISIONAL)",
+      "top1_correct": false,
+      "top5_correct": true,
+      "regions_detected": 1,
+      "model_used": "yolov8n.onnx + clip_vision_int8.onnx",
+      "raw_clip_score": 0.2925,
+      "preprocessing": "enhanced (gamma/CLAHE outperformed original)",
+      "inference_ms": 257.8
+    },
+    {
+      "ground_truth": "lion",
+      "condition": "ir_monochrome",
+      "predicted_top1": "Lion",
+      "id_status": "BEAR (PROVISIONAL)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "regions_detected": 1,
+      "model_used": "yolov8n.onnx + clip_vision_int8.onnx",
+      "raw_clip_score": 0.3006,
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 249.6
+    },
+    {
+      "ground_truth": "leopard",
+      "condition": "day",
+      "predicted_top1": "Leopard",
+      "id_status": "UNKNOWN / UNIDENTIFIED WILDLIFE",
+      "top1_correct": true,
+      "top5_correct": true,
+      "regions_detected": 1,
+      "model_used": "yolov8n.onnx + clip_vision_int8.onnx",
+      "raw_clip_score": 0.3024,
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 236.2
+    },
+    {
+      "ground_truth": "leopard",
+      "condition": "night_dark",
+      "predicted_top1": "Leopard",
+      "id_status": "UNKNOWN / UNIDENTIFIED WILDLIFE",
+      "top1_correct": true,
+      "top5_correct": true,
+      "regions_detected": 1,
+      "model_used": "yolov8n.onnx + clip_vision_int8.onnx",
+      "raw_clip_score": 0.3128,
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 235.1
+    },
+    {
+      "ground_truth": "leopard",
+      "condition": "ir_monochrome",
+      "predicted_top1": "Leopard",
+      "id_status": "UNKNOWN / UNIDENTIFIED WILDLIFE",
+      "top1_correct": true,
+      "top5_correct": true,
+      "regions_detected": 1,
+      "model_used": "yolov8n.onnx + clip_vision_int8.onnx",
+      "raw_clip_score": 0.3148,
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 234.8
+    },
+    {
+      "ground_truth": "deer",
+      "condition": "day",
+      "predicted_top1": "Sambar Deer",
+      "id_status": "UNKNOWN / UNIDENTIFIED WILDLIFE",
+      "top1_correct": true,
+      "top5_correct": true,
+      "regions_detected": 1,
+      "model_used": "yolov8n.onnx + clip_vision_int8.onnx",
+      "raw_clip_score": 0.3026,
+      "preprocessing": "enhanced (gamma/CLAHE outperformed original)",
+      "inference_ms": 294.7
+    },
+    {
+      "ground_truth": "deer",
+      "condition": "night_dark",
+      "predicted_top1": "Sambar Deer",
+      "id_status": "UNKNOWN / UNIDENTIFIED WILDLIFE",
+      "top1_correct": true,
+      "top5_correct": true,
+      "regions_detected": 0,
+      "model_used": "yolov8n.onnx + clip_vision_int8.onnx",
+      "raw_clip_score": 0.307,
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 239.5
+    },
+    {
+      "ground_truth": "deer",
+      "condition": "ir_monochrome",
+      "predicted_top1": "Spotted Deer (Chital)",
+      "id_status": "UNKNOWN / UNIDENTIFIED WILDLIFE",
+      "top1_correct": true,
+      "top5_correct": true,
+      "regions_detected": 1,
+      "model_used": "yolov8n.onnx + clip_vision_int8.onnx",
+      "raw_clip_score": 0.3292,
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 243.6
+    },
+    {
+      "ground_truth": "bird",
+      "condition": "day",
+      "predicted_top1": "Crow",
+      "id_status": "UNKNOWN / UNIDENTIFIED WILDLIFE",
+      "top1_correct": false,
+      "top5_correct": true,
+      "regions_detected": 2,
+      "model_used": "yolov8n.onnx + clip_vision_int8.onnx",
+      "raw_clip_score": 0.2859,
+      "preprocessing": "original",
+      "inference_ms": 233.7
+    },
+    {
+      "ground_truth": "bird",
+      "condition": "night_dark",
+      "predicted_top1": "Kingfisher",
+      "id_status": "UNKNOWN / UNIDENTIFIED WILDLIFE",
+      "top1_correct": true,
+      "top5_correct": true,
+      "regions_detected": 0,
+      "model_used": "yolov8n.onnx + clip_vision_int8.onnx",
+      "raw_clip_score": 0.2906,
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 273.2
+    },
+    {
+      "ground_truth": "bird",
+      "condition": "ir_monochrome",
+      "predicted_top1": "Heron",
+      "id_status": "UNKNOWN / UNIDENTIFIED WILDLIFE",
+      "top1_correct": true,
+      "top5_correct": true,
+      "regions_detected": 0,
+      "model_used": "yolov8n.onnx + clip_vision_int8.onnx",
+      "raw_clip_score": 0.3124,
+      "preprocessing": "original",
+      "inference_ms": 184.4
+    },
+    {
+      "ground_truth": "amphibian",
+      "condition": "day",
+      "predicted_top1": "Frog",
+      "id_status": "FROG (PROVISIONAL)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "regions_detected": 1,
+      "model_used": "yolov8n.onnx + clip_vision_int8.onnx",
+      "raw_clip_score": 0.2994,
+      "preprocessing": "enhanced (gamma/CLAHE outperformed original)",
+      "inference_ms": 266.1
+    },
+    {
+      "ground_truth": "amphibian",
+      "condition": "night_dark",
+      "predicted_top1": "Frog",
+      "id_status": "UNKNOWN / UNIDENTIFIED WILDLIFE",
+      "top1_correct": true,
+      "top5_correct": true,
+      "regions_detected": 1,
+      "model_used": "yolov8n.onnx + clip_vision_int8.onnx",
+      "raw_clip_score": 0.2992,
+      "preprocessing": "enhanced (gamma/CLAHE outperformed original)",
+      "inference_ms": 239.3
+    },
+    {
+      "ground_truth": "amphibian",
+      "condition": "ir_monochrome",
+      "predicted_top1": "Frog",
+      "id_status": "FROG (PROVISIONAL)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "regions_detected": 1,
+      "model_used": "yolov8n.onnx + clip_vision_int8.onnx",
+      "raw_clip_score": 0.3031,
+      "preprocessing": "enhanced (gamma/CLAHE outperformed original)",
+      "inference_ms": 243.2
+    }
+  ]
+}

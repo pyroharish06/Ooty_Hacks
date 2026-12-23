@@ -67,10 +67,6 @@ def analyze_image(
     bgr, _, _ = load_image_bgr(image_bytes)
     quality = assess_image_quality(bgr)
 
-    infer_bgr = bgr
-    if apply_enhancement:
-        infer_bgr, _ = enhance_image_conservatively(bgr, quality)
-
     detector = get_detector()
     loaded = detector.load()
     conf = settings.detection_conf_threshold if conf_threshold is None else float(conf_threshold)
@@ -98,9 +94,38 @@ def analyze_image(
             errors=[detector.status_message],
         )
 
-    detections, non_animal_count = detector.detect(
-        infer_bgr, conf_threshold=conf, iou_threshold=iou
+    # Run detector on original first; on dark/low-contrast/IR frames, also test
+    # conservative enhancement (gamma + CLAHE) and keep whichever gives stronger evidence.
+    det_orig, non_orig = detector.detect(bgr, conf_threshold=conf, iou_threshold=iou)
+    infer_bgr = bgr
+    detections, non_animal_count = det_orig, non_orig
+    meta["inference_source"] = "original"
+
+    needs_lowlight_compare = apply_enhancement and (
+        quality.is_dark or quality.contrast_std < 38.0 or quality.is_grayscale_or_ir_like
     )
+    if needs_lowlight_compare:
+        enh_bgr, applied = enhance_image_conservatively(bgr, quality)
+        if applied:
+            det_enh, non_enh = detector.detect(enh_bgr, conf_threshold=conf, iou_threshold=iou)
+            score_orig = sum(d.score for d in det_orig)
+            score_enh = sum(d.score for d in det_enh)
+            if score_enh > score_orig + 0.05:
+                infer_bgr = enh_bgr
+                detections, non_animal_count = det_enh, non_enh
+                meta["inference_source"] = "enhanced (gamma/CLAHE outperformed original)"
+            else:
+                meta["inference_source"] = "original (retained over enhanced)"
+                quality.warnings.append(
+                    f"Compared original vs. enhanced inference (orig={score_orig:.2f}, enh={score_enh:.2f}); "
+                    "retained original to avoid unnecessary amplification."
+                )
+
+    if quality.brightness_mean < 18.0:
+        quality.warnings.append(
+            f"Extremely dark frame (mean brightness={quality.brightness_mean:.1f}/255). "
+            "Visual detail may be too limited for reliable species identification."
+        )
 
     candidates, id_status = identify_species_candidates(detections, detector.model_name)
     display_labels: dict[int, str] = {}
@@ -188,10 +213,16 @@ def analyze_image(
                     candidates = all_top_clip + candidates
             else:
                 clip_candidates = clf.rank_candidates(infer_bgr, top_k=5)
-                if clip_candidates and (clip_candidates[0].raw_score or 0.0) >= 0.25:
-                    candidates = clip_candidates + candidates
-                    if id_status == IdentificationStatus.NO_ANIMAL_DETECTED.value:
-                        id_status = IdentificationStatus.UNKNOWN.value
+                if clip_candidates:
+                    top_sim = clip_candidates[0].raw_score or 0.0
+                    second_sim = clip_candidates[1].raw_score if len(clip_candidates) > 1 and clip_candidates[1].raw_score is not None else 0.0
+                    margin = top_sim - second_sim
+                    if top_sim >= 0.25:
+                        candidates = clip_candidates + candidates
+                        if top_sim >= 0.27 and margin >= 0.025:
+                            id_status = f"{clip_candidates[0].common_name.upper()} (PROVISIONAL)"
+                        elif id_status == IdentificationStatus.NO_ANIMAL_DETECTED.value:
+                            id_status = IdentificationStatus.UNKNOWN.value
     except Exception:
         pass
 

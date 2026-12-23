@@ -125,6 +125,36 @@ class ClipWildlifeClassifier:
             self.available = False
             return False
 
+    @staticmethod
+    def clip_preprocess_bgr(bgr_crop: np.ndarray, size: int = 224) -> np.ndarray:
+        """Preprocess BGR image for CLIP while preserving natural animal proportions.
+
+        - For normal aspect ratios (<= 1.6): resize shortest side to `size` (bicubic)
+          and center-crop to `size x size` (standard OpenAI CLIP transform).
+        - For extreme aspect ratios (> 1.6, e.g., snakes, stretched side profiles):
+          letterbox-pad onto a neutral canvas so heads/tails are never clipped.
+        """
+        h, w = bgr_crop.shape[:2]
+        aspect = max(w / max(h, 1), h / max(w, 1))
+        if aspect <= 1.6:
+            scale = size / min(w, h)
+            nw, nh = max(size, int(round(w * scale))), max(size, int(round(h * scale)))
+            resized = cv2.resize(bgr_crop, (nw, nh), interpolation=cv2.INTER_CUBIC)
+            x0 = (nw - size) // 2
+            y0 = (nh - size) // 2
+            square = resized[y0 : y0 + size, x0 : x0 + size]
+        else:
+            scale = size / max(w, h)
+            nw, nh = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
+            resized = cv2.resize(bgr_crop, (nw, nh), interpolation=cv2.INTER_CUBIC)
+            square = np.full((size, size, 3), 120, dtype=np.uint8)
+            x0 = (size - nw) // 2
+            y0 = (size - nh) // 2
+            square[y0 : y0 + nh, x0 : x0 + nw] = resized
+
+        rgb = cv2.cvtColor(square, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+        return np.transpose((rgb - CLIP_MEAN) / CLIP_STD, (2, 0, 1))[np.newaxis, ...]
+
     def rank_candidates(
         self, bgr_crop: np.ndarray, top_k: int = 5
     ) -> List[SpeciesCandidate]:
@@ -134,11 +164,7 @@ class ClipWildlifeClassifier:
         if bgr_crop.size == 0:
             return []
 
-        rgb = cv2.cvtColor(
-            cv2.resize(bgr_crop, (224, 224), interpolation=cv2.INTER_CUBIC),
-            cv2.COLOR_BGR2RGB,
-        ).astype(np.float32) / 255.0
-        blob = np.transpose((rgb - CLIP_MEAN) / CLIP_STD, (2, 0, 1))[np.newaxis, ...]
+        blob = self.clip_preprocess_bgr(bgr_crop, size=224)
 
         img_emb = self._session.run(["image_embeds"], {self._input_name: blob})[0]
         img_emb = img_emb / (np.linalg.norm(img_emb, axis=-1, keepdims=True) + 1e-8)

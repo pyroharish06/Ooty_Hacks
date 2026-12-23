@@ -221,6 +221,33 @@ class YoloOnnxDetector:
 
         keep_indices.sort(key=lambda idx: float(scores[idx]), reverse=True)
 
+        # Cross-class duplicate suppression for animal detections (prevents one animal
+        # from being boxed twice as e.g. both 'cat' and 'dog' / 'cow')
+        deduped_indices: List[int] = []
+        for idx in keep_indices:
+            cid = int(class_ids[idx])
+            if cid not in COCO_ANIMAL_CLASSES:
+                deduped_indices.append(idx)
+                continue
+            bx1, by1, bx2, by2 = xyxy[idx]
+            area_a = max(0.0, bx2 - bx1) * max(0.0, by2 - by1)
+            suppressed = False
+            for kept in deduped_indices:
+                if int(class_ids[kept]) not in COCO_ANIMAL_CLASSES:
+                    continue
+                kx1, ky1, kx2, ky2 = xyxy[kept]
+                ix1, iy1 = max(bx1, kx1), max(by1, ky1)
+                ix2, iy2 = min(bx2, kx2), min(by2, ky2)
+                inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+                area_b = max(0.0, kx2 - kx1) * max(0.0, ky2 - ky1)
+                union = area_a + area_b - inter
+                if union > 0 and (inter / union) >= 0.65:
+                    suppressed = True
+                    break
+            if not suppressed:
+                deduped_indices.append(idx)
+        keep_indices = deduped_indices
+
         detections: List[AnimalDetection] = []
         non_animal_count = 0
         region_id = 1
