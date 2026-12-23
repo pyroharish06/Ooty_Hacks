@@ -89,12 +89,30 @@ def _maybe_enhance_crop(crop_bgr: np.ndarray) -> np.ndarray:
     return crop_bgr
 
 
+def _neutralize_ir_tint(bgr: np.ndarray) -> np.ndarray:
+    """Remove spurious monochrome color tint (e.g. green-tinted IR night-vision frames)."""
+    if bgr.size == 0:
+        return bgr
+    b, g, r = cv2.split(bgr)
+    rg_diff = float(np.std(r.astype(np.float32) - g.astype(np.float32)))
+    rb_diff = float(np.std(r.astype(np.float32) - b.astype(np.float32)))
+    mean_lum = float(np.mean(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)))
+    if (rg_diff < 12.0 and rb_diff < 12.0 and mean_lum < 120.0) or (
+        float(np.mean(np.abs(r.astype(np.float32) - g.astype(np.float32)))) < 6.0
+        and float(np.mean(np.abs(r.astype(np.float32) - b.astype(np.float32)))) < 6.0
+    ):
+        gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+        return cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
+    return bgr
+
+
 def _classify_crop_stage_b(
     crop_bgr: np.ndarray,
     sn_clf,
     clip_clf,
+    is_ir_or_monochrome: bool = False,
 ) -> Dict[str, Any]:
-    """Run SpeciesNet v4.0.3b first; consult 88-taxon CLIP only if SpeciesNet is blank/weak."""
+    """Run SpeciesNet v4.0.3b first; cross-check borderline crops and macro taxa with CLIP."""
     result: Dict[str, Any] = {
         "best_label": "UNKNOWN",
         "scientific_name": None,
@@ -107,22 +125,41 @@ def _classify_crop_stage_b(
         "reason": "",
     }
 
+    eval_crop = _neutralize_ir_tint(crop_bgr) if is_ir_or_monochrome else crop_bgr
+
     if sn_clf is not None and sn_clf.available:
-        sn_out = sn_clf.classify_with_rollup(crop_bgr, top_k=5)
+        sn_out = sn_clf.classify_with_rollup(eval_crop, top_k=5)
         sn_cands: List[SpeciesCandidate] = sn_out["candidates"]
         best_label = str(sn_out["best_label"])
         best_prob = float(sn_out["best_prob"])
-        # If crop is dark and original SpeciesNet confidence is weak, also test enhanced crop
+        # If crop is dark/weak, compare conservative CLAHE/gamma crop too
         if best_label == "UNKNOWN" or best_prob < 0.50:
-            enh_crop = _maybe_enhance_crop(crop_bgr)
-            if enh_crop is not crop_bgr:
+            enh_crop = _maybe_enhance_crop(eval_crop)
+            if enh_crop is not eval_crop:
                 sn_enh = sn_clf.classify_with_rollup(enh_crop, top_k=5)
                 if float(sn_enh["best_prob"]) > best_prob + 0.08 and not sn_enh["is_blank_or_non_wildlife"]:
                     sn_out = sn_enh
                     sn_cands = sn_enh["candidates"]
                     best_label = str(sn_enh["best_label"])
                     best_prob = float(sn_enh["best_prob"])
+
+        # Consult CLIP for independent candidate retention on borderline predictions (<0.72)
+        clip_alt: List[SpeciesCandidate] = []
+        disagreement_note = ""
         if best_label != "UNKNOWN" and not sn_out["is_blank_or_non_wildlife"]:
+            if best_prob < 0.72 and clip_clf is not None and clip_clf.available:
+                clip_alt = clip_clf.rank_candidates(eval_crop, top_k=2)
+                if clip_alt:
+                    sn_tok = best_label.lower().split()[-1]
+                    cl_tok = clip_alt[0].common_name.lower()
+                    if sn_tok not in cl_tok and cl_tok not in best_label.lower():
+                        disagreement_note = (
+                            f" Secondary CLIP top='{clip_alt[0].common_name}' "
+                            f"(sim={float(clip_alt[0].raw_score or 0.0):.3f}) disagrees; alternatives retained."
+                        )
+            merged_cands = list(sn_cands) + [
+                c for c in clip_alt if c.common_name.lower() not in {x.common_name.lower() for x in sn_cands}
+            ]
             return {
                 "best_label": best_label,
                 "scientific_name": sn_out["best_scientific"],
@@ -130,9 +167,12 @@ def _classify_crop_stage_b(
                 "species_confidence": best_prob,
                 "score_type": "speciesnet_softmax_prob",
                 "model_used": "SpeciesNet-v4.0.3b",
-                "candidates": sn_cands,
+                "candidates": merged_cands[:6],
                 "is_calibrated": True,
-                "reason": f"Google SpeciesNet v4.0.3b ({sn_out['best_rank']} rank, p={best_prob:.3f}).",
+                "reason": (
+                    f"Google SpeciesNet v4.0.3b ({sn_out['best_rank']} rank, p={best_prob:.3f})."
+                    + disagreement_note
+                ),
             }
         # Retain SpeciesNet candidates even when uncertain
         result["candidates"] = sn_cands
@@ -144,7 +184,7 @@ def _classify_crop_stage_b(
     # Complementary fallback: 88-taxon CLIP ViT-B/32 INT8 for macro/non-camera-trap taxa
     # (e.g., tree frogs, butterflies, snakes, lizards)
     if clip_clf is not None and clip_clf.available:
-        clip_cands = clip_clf.rank_candidates(crop_bgr, top_k=5)
+        clip_cands = clip_clf.rank_candidates(eval_crop, top_k=5)
         if clip_cands:
             top_c = clip_cands[0]
             top_sim = float(top_c.raw_score or 0.0)
@@ -285,7 +325,6 @@ def analyze_image(
     else:
         detector = get_yolo_detector()
         if not detector.load():
-            authenticity = screen_image_authenticity(image_bytes, bgr, quality)
             return ImageAnalysisResult(
                 observation_id=obs_id,
                 file_name=file_name,
@@ -331,7 +370,7 @@ def analyze_image(
                     "retained original to avoid noise amplification."
                 )
 
-    if lighting == "extremely_dark":
+    if quality.brightness_mean < 18.0 or "extremely_dark" in lighting:
         quality.warnings.append(
             f"Extremely dark image (mean brightness={quality.brightness_mean:.1f}/255). "
             "Reliable species identification may not be possible from captured detail."
@@ -364,9 +403,15 @@ def analyze_image(
     unknown_crop_paths: List[str] = []
 
     if detections:
-        for idx, det in enumerate(detections[:12]):
+        max_classify = 24
+        for idx, det in enumerate(detections[:max_classify]):
             crop = _crop_with_padding(infer_bgr, det, pad_frac=0.14)
-            stage_b = _classify_crop_stage_b(crop, sn_clf, clip_clf)
+            stage_b = _classify_crop_stage_b(
+                crop,
+                sn_clf,
+                clip_clf,
+                is_ir_or_monochrome=bool(quality.is_grayscale_or_ir_like),
+            )
             best_label = str(stage_b["best_label"])
             sci_name = stage_b["scientific_name"]
             sp_conf = stage_b["species_confidence"]
@@ -403,8 +448,18 @@ def analyze_image(
                 save_image_bgr(crop, crop_path)
                 unknown_crop_paths.append(str(crop_path))
 
+        for det in detections[max_classify:]:
+            det.label = "UNCLASSIFIED REGION"
+            display_labels[det.region_id] = "UNCLASSIFIED REGION"
+            det.notes = f"Detected region beyond CPU classification cap ({max_classify}); count preserved."
+            species_counter["UNCLASSIFIED REGION"] += 1
+
         # Primary status reflects most frequent identified species or UNKNOWN
-        identified_only = {k: v for k, v in species_counter.items() if k != "UNKNOWN WILDLIFE"}
+        identified_only = {
+            k: v
+            for k, v in species_counter.items()
+            if k not in ("UNKNOWN WILDLIFE", "UNCLASSIFIED REGION")
+        }
         if identified_only:
             top_sp = max(identified_only.items(), key=lambda kv: kv[1])[0]
             id_status = f"{top_sp.upper()} (IDENTIFIED)" if len(identified_only) == 1 else "MULTIPLE SPECIES IDENTIFIED"
@@ -413,7 +468,12 @@ def analyze_image(
     else:
         # 0 boxes from Stage A — check full image with Stage B (helps macro frogs/insects/snakes)
         if quality.contrast_std >= 10.0:
-            stage_b = _classify_crop_stage_b(infer_bgr, sn_clf, clip_clf)
+            stage_b = _classify_crop_stage_b(
+                infer_bgr,
+                sn_clf,
+                clip_clf,
+                is_ir_or_monochrome=bool(quality.is_grayscale_or_ir_like),
+            )
             all_candidates = list(stage_b["candidates"])
             if stage_b["best_label"] != "UNKNOWN":
                 id_status = f"{str(stage_b['best_label']).upper()} (WHOLE-IMAGE)"
@@ -431,8 +491,6 @@ def analyze_image(
     )
     ann_path = settings.uploads_dir / "annotated" / f"{obs_id}_annotated.jpg"
     save_image_bgr(annotated_bgr, ann_path)
-
-    authenticity = screen_image_authenticity(image_bytes, bgr, quality)
 
     top_label = detections[0].label if detections else None
     top_score = detections[0].score if detections else None

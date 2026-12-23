@@ -1,5 +1,5 @@
 {
-  "note": "Controlled local experiments on organizer-provided synthetic CAL data. No hosted Adaption AutoScientist job was launched (ADAPTION_API_KEY not configured; 0 credits consumed).",
+  "note": "Controlled offline experiments on organizer-provided synthetic CAL data using scikit-learn (5-fold GroupKFold by site_id). Hosted Adaption AutoScientist fine-tuning was not run on this synthetic tabular occupancy benchmark (0 Adaption credits consumed).",
   "best_model_by_cv_auc": "LogisticRegression_Standardized",
   "cal_audit": {
     "total_sites": 120,
@@ -184,13 +184,18 @@
         "usable_as_independent_real_world_test": false
       }
     ],
-    "real_validation_images_count": 5,
+    "real_validation_images_count": 10,
     "real_validation_images": [
       "amphibian.jpg",
       "bird.jpg",
       "deer.jpg",
+      "elephant.jpg",
+      "insect.jpg",
       "leopard.jpg",
-      "lion.jpg"
+      "lion.jpg",
+      "reptile.jpg",
+      "tiger.jpg",
+      "zebra.jpg"
     ],
     "note": "The Ghost Population CSVs are organizer-provided synthetic benchmark datasets (labeled is_synthetic=True) and are never treated as real-world field photos."
   },
@@ -214,7 +219,7 @@
       "roc_auc": 0.9236,
       "brier_score": 0.1098,
       "f1_at_0_5": 0.8412,
-      "runtime_ms": 4534.0,
+      "runtime_ms": 4553.4,
       "adaption_credits_consumed": 0
     },
     {
@@ -225,7 +230,7 @@
       "roc_auc": 0.9226,
       "brier_score": 0.1104,
       "f1_at_0_5": 0.8488,
-      "runtime_ms": 1447.7,
+      "runtime_ms": 1371.3,
       "adaption_credits_consumed": 0
     }
   ]

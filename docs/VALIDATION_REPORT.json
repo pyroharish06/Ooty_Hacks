@@ -1,66 +1,66 @@
 {
   "pipeline": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8 fallback",
   "summary": {
-    "total_evaluated": 30,
+    "total_evaluated": 60,
     "by_condition": {
       "day": {
-        "n": 5,
-        "detection_recall": 0.8,
-        "top1_correct": 4,
-        "top5_correct": 4,
-        "top1_accuracy": 0.8,
-        "top5_accuracy": 0.8,
-        "mean_inference_ms": 2566.0
+        "n": 10,
+        "detection_recall": 0.9,
+        "top1_correct": 9,
+        "top5_correct": 9,
+        "top1_accuracy": 0.9,
+        "top5_accuracy": 0.9,
+        "mean_inference_ms": 1478.8
       },
       "night_dark": {
-        "n": 5,
+        "n": 10,
         "detection_recall": 0.8,
-        "top1_correct": 2,
-        "top5_correct": 4,
-        "top1_accuracy": 0.4,
-        "top5_accuracy": 0.8,
-        "mean_inference_ms": 1313.9
+        "top1_correct": 7,
+        "top5_correct": 9,
+        "top1_accuracy": 0.7,
+        "top5_accuracy": 0.9,
+        "mean_inference_ms": 1087.5
       },
       "ir_monochrome": {
-        "n": 5,
+        "n": 10,
         "detection_recall": 1.0,
-        "top1_correct": 2,
-        "top5_correct": 4,
-        "top1_accuracy": 0.4,
-        "top5_accuracy": 0.8,
-        "mean_inference_ms": 1173.3
+        "top1_correct": 7,
+        "top5_correct": 9,
+        "top1_accuracy": 0.7,
+        "top5_accuracy": 0.9,
+        "mean_inference_ms": 904.3
       },
       "thermal_style": {
-        "n": 5,
-        "detection_recall": 0.8,
-        "top1_correct": 2,
-        "top5_correct": 4,
-        "top1_accuracy": 0.4,
-        "top5_accuracy": 0.8,
-        "mean_inference_ms": 1192.6
+        "n": 10,
+        "detection_recall": 0.9,
+        "top1_correct": 7,
+        "top5_correct": 9,
+        "top1_accuracy": 0.7,
+        "top5_accuracy": 0.9,
+        "mean_inference_ms": 995.4
       },
       "blurry": {
-        "n": 5,
-        "detection_recall": 0.8,
-        "top1_correct": 2,
-        "top5_correct": 4,
-        "top1_accuracy": 0.4,
-        "top5_accuracy": 0.8,
-        "mean_inference_ms": 1283.3
+        "n": 10,
+        "detection_recall": 0.9,
+        "top1_correct": 3,
+        "top5_correct": 6,
+        "top1_accuracy": 0.3,
+        "top5_accuracy": 0.6,
+        "mean_inference_ms": 1068.6
       },
       "haze_fog_rain": {
-        "n": 5,
+        "n": 10,
         "detection_recall": 0.8,
-        "top1_correct": 4,
-        "top5_correct": 4,
-        "top1_accuracy": 0.8,
-        "top5_accuracy": 0.8,
-        "mean_inference_ms": 1235.0
+        "top1_correct": 9,
+        "top5_correct": 9,
+        "top1_accuracy": 0.9,
+        "top5_accuracy": 0.9,
+        "mean_inference_ms": 1063.3
       }
     },
-    "overall_detection_recall": 0.833,
-    "overall_top1_accuracy": 0.533,
-    "overall_top5_accuracy": 0.8
+    "overall_detection_recall": 0.883,
+    "overall_top1_accuracy": 0.7,
+    "overall_top5_accuracy": 0.85
   },
   "multi_animal_cases": [
     {
@@ -84,6 +84,18 @@
         "Asian Elephant": 1
       },
       "lighting": "infrared_or_monochrome, blurry"
+    },
+    {
+      "case": "Composite Multi-Species Layout (2 Elephants + 1 Tiger + 3 Deer)",
+      "expected_count": 6,
+      "detected_count": 6,
+      "count_exact": true,
+      "species_counts": {
+        "African Elephant": 2,
+        "Tiger": 1,
+        "Family Cervidae": 3
+      },
+      "lighting": "thermal_style"
     }
   ],
   "results": [
@@ -99,7 +111,7 @@
       "top5_correct": false,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 8454.9
+      "inference_ms": 7120.0
     },
     {
       "ground_truth": "amphibian",
@@ -113,7 +125,7 @@
       "top5_correct": false,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1626.1
+      "inference_ms": 1364.0
     },
     {
       "ground_truth": "amphibian",
@@ -127,7 +139,7 @@
       "top5_correct": false,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "enhanced (gamma/CLAHE outperformed original)",
-      "inference_ms": 1332.1
+      "inference_ms": 1082.5
     },
     {
       "ground_truth": "amphibian",
@@ -141,7 +153,7 @@
       "top5_correct": false,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1548.0
+      "inference_ms": 1388.7
     },
     {
       "ground_truth": "amphibian",
@@ -155,7 +167,7 @@
       "top5_correct": false,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1540.4
+      "inference_ms": 1354.2
     },
     {
       "ground_truth": "amphibian",
@@ -169,7 +181,7 @@
       "top5_correct": false,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1509.3
+      "inference_ms": 1395.7
     },
     {
       "ground_truth": "bird",
@@ -183,7 +195,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original",
-      "inference_ms": 945.8
+      "inference_ms": 850.2
     },
     {
       "ground_truth": "bird",
@@ -197,7 +209,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1456.2
+      "inference_ms": 1302.2
     },
     {
       "ground_truth": "bird",
@@ -211,7 +223,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original",
-      "inference_ms": 897.4
+      "inference_ms": 736.8
     },
     {
       "ground_truth": "bird",
@@ -225,7 +237,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original",
-      "inference_ms": 952.1
+      "inference_ms": 918.2
     },
     {
       "ground_truth": "bird",
@@ -239,7 +251,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original",
-      "inference_ms": 1042.7
+      "inference_ms": 810.7
     },
     {
       "ground_truth": "bird",
@@ -253,7 +265,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1256.0
+      "inference_ms": 1053.9
     },
     {
       "ground_truth": "deer",
@@ -267,7 +279,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1186.0
+      "inference_ms": 1045.9
     },
     {
       "ground_truth": "deer",
@@ -281,7 +293,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1136.0
+      "inference_ms": 960.4
     },
     {
       "ground_truth": "deer",
@@ -289,13 +301,13 @@
       "detected": true,
       "detected_count": 1,
       "lighting_tags": "infrared_or_monochrome",
-      "predicted_top1": "Mule Deer",
-      "id_status": "MULE DEER (IDENTIFIED)",
+      "predicted_top1": "Family Cervidae",
+      "id_status": "FAMILY CERVIDAE (IDENTIFIED)",
       "top1_correct": true,
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1203.7
+      "inference_ms": 1005.1
     },
     {
       "ground_truth": "deer",
@@ -309,7 +321,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1117.6
+      "inference_ms": 1023.5
     },
     {
       "ground_truth": "deer",
@@ -323,7 +335,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1632.3
+      "inference_ms": 1316.9
     },
     {
       "ground_truth": "deer",
@@ -337,7 +349,175 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1169.7
+      "inference_ms": 991.2
+    },
+    {
+      "ground_truth": "elephant",
+      "condition": "day",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "daylight",
+      "predicted_top1": "African Elephant",
+      "id_status": "AFRICAN ELEPHANT (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original",
+      "inference_ms": 663.5
+    },
+    {
+      "ground_truth": "elephant",
+      "condition": "night_dark",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "low_light_night, thermal_style",
+      "predicted_top1": "African Elephant",
+      "id_status": "AFRICAN ELEPHANT (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 1013.9
+    },
+    {
+      "ground_truth": "elephant",
+      "condition": "ir_monochrome",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "daylight, haze_fog_rain",
+      "predicted_top1": "African Elephant",
+      "id_status": "AFRICAN ELEPHANT (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 913.9
+    },
+    {
+      "ground_truth": "elephant",
+      "condition": "thermal_style",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "thermal_style, haze_fog_rain",
+      "predicted_top1": "African Elephant",
+      "id_status": "AFRICAN ELEPHANT (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 898.5
+    },
+    {
+      "ground_truth": "elephant",
+      "condition": "blurry",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "daylight, blurry, haze_fog_rain",
+      "predicted_top1": "African Elephant",
+      "id_status": "AFRICAN ELEPHANT (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 907.9
+    },
+    {
+      "ground_truth": "elephant",
+      "condition": "haze_fog_rain",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "daylight, haze_fog_rain",
+      "predicted_top1": "African Elephant",
+      "id_status": "AFRICAN ELEPHANT (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 970.0
+    },
+    {
+      "ground_truth": "insect",
+      "condition": "day",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "daylight",
+      "predicted_top1": "Butterfly",
+      "id_status": "BUTTERFLY (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original",
+      "inference_ms": 747.4
+    },
+    {
+      "ground_truth": "insect",
+      "condition": "night_dark",
+      "detected": false,
+      "detected_count": 0,
+      "lighting_tags": "extremely_dark",
+      "predicted_top1": "Butterfly",
+      "id_status": "BUTTERFLY (WHOLE-IMAGE)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 1357.0
+    },
+    {
+      "ground_truth": "insect",
+      "condition": "ir_monochrome",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "infrared_or_monochrome",
+      "predicted_top1": "Butterfly",
+      "id_status": "BUTTERFLY (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "enhanced (gamma/CLAHE outperformed original)",
+      "inference_ms": 974.2
+    },
+    {
+      "ground_truth": "insect",
+      "condition": "thermal_style",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "low_light_night, thermal_style",
+      "predicted_top1": "Butterfly",
+      "id_status": "BUTTERFLY (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 1016.2
+    },
+    {
+      "ground_truth": "insect",
+      "condition": "blurry",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "daylight, blurry",
+      "predicted_top1": "Primate",
+      "id_status": "PRIMATE (IDENTIFIED)",
+      "top1_correct": false,
+      "top5_correct": false,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 991.5
+    },
+    {
+      "ground_truth": "insect",
+      "condition": "haze_fog_rain",
+      "detected": false,
+      "detected_count": 0,
+      "lighting_tags": "daylight, haze_fog_rain",
+      "predicted_top1": "Butterfly",
+      "id_status": "BUTTERFLY (WHOLE-IMAGE)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 1291.1
     },
     {
       "ground_truth": "leopard",
@@ -351,7 +531,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1101.2
+      "inference_ms": 919.2
     },
     {
       "ground_truth": "leopard",
@@ -365,7 +545,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1151.4
+      "inference_ms": 926.8
     },
     {
       "ground_truth": "leopard",
@@ -379,7 +559,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1267.4
+      "inference_ms": 938.7
     },
     {
       "ground_truth": "leopard",
@@ -393,7 +573,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1147.4
+      "inference_ms": 964.2
     },
     {
       "ground_truth": "leopard",
@@ -407,7 +587,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1073.2
+      "inference_ms": 940.7
     },
     {
       "ground_truth": "leopard",
@@ -421,7 +601,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1125.0
+      "inference_ms": 949.0
     },
     {
       "ground_truth": "lion",
@@ -435,7 +615,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1142.3
+      "inference_ms": 1128.2
     },
     {
       "ground_truth": "lion",
@@ -449,7 +629,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1200.0
+      "inference_ms": 1093.1
     },
     {
       "ground_truth": "lion",
@@ -457,13 +637,13 @@
       "detected": true,
       "detected_count": 1,
       "lighting_tags": "infrared_or_monochrome",
-      "predicted_top1": "Puma",
-      "id_status": "PUMA (IDENTIFIED)",
+      "predicted_top1": "Giant Anteater",
+      "id_status": "GIANT ANTEATER (IDENTIFIED)",
       "top1_correct": false,
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1165.7
+      "inference_ms": 1002.5
     },
     {
       "ground_truth": "lion",
@@ -477,7 +657,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1197.7
+      "inference_ms": 1017.9
     },
     {
       "ground_truth": "lion",
@@ -491,7 +671,7 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1127.8
+      "inference_ms": 958.2
     },
     {
       "ground_truth": "lion",
@@ -505,7 +685,259 @@
       "top5_correct": true,
       "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
       "preprocessing": "original (retained over enhanced)",
-      "inference_ms": 1115.2
+      "inference_ms": 1072.8
+    },
+    {
+      "ground_truth": "reptile",
+      "condition": "day",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "daylight, haze_fog_rain",
+      "predicted_top1": "Reptile",
+      "id_status": "REPTILE (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 919.6
+    },
+    {
+      "ground_truth": "reptile",
+      "condition": "night_dark",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "low_light_night",
+      "predicted_top1": "Reptile",
+      "id_status": "REPTILE (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 1006.1
+    },
+    {
+      "ground_truth": "reptile",
+      "condition": "ir_monochrome",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "daylight, haze_fog_rain",
+      "predicted_top1": "Varanus spp.",
+      "id_status": "VARANUS SPP. (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "enhanced (gamma/CLAHE outperformed original)",
+      "inference_ms": 1024.8
+    },
+    {
+      "ground_truth": "reptile",
+      "condition": "thermal_style",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "thermal_style",
+      "predicted_top1": "Varanus spp.",
+      "id_status": "VARANUS SPP. (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "enhanced (gamma/CLAHE outperformed original)",
+      "inference_ms": 1062.6
+    },
+    {
+      "ground_truth": "reptile",
+      "condition": "blurry",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "daylight, blurry, haze_fog_rain",
+      "predicted_top1": "UNKNOWN WILDLIFE",
+      "id_status": "UNKNOWN / UNIDENTIFIED WILDLIFE",
+      "top1_correct": false,
+      "top5_correct": false,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 1436.6
+    },
+    {
+      "ground_truth": "reptile",
+      "condition": "haze_fog_rain",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "daylight, haze_fog_rain",
+      "predicted_top1": "Reptile",
+      "id_status": "REPTILE (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 1045.5
+    },
+    {
+      "ground_truth": "tiger",
+      "condition": "day",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "thermal_style",
+      "predicted_top1": "Tiger",
+      "id_status": "TIGER (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original",
+      "inference_ms": 728.4
+    },
+    {
+      "ground_truth": "tiger",
+      "condition": "night_dark",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "low_light_night, thermal_style",
+      "predicted_top1": "Tiger",
+      "id_status": "TIGER (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 936.9
+    },
+    {
+      "ground_truth": "tiger",
+      "condition": "ir_monochrome",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "infrared_or_monochrome",
+      "predicted_top1": "Tiger",
+      "id_status": "TIGER (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original",
+      "inference_ms": 688.7
+    },
+    {
+      "ground_truth": "tiger",
+      "condition": "thermal_style",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "thermal_style",
+      "predicted_top1": "Tiger",
+      "id_status": "TIGER (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 1003.7
+    },
+    {
+      "ground_truth": "tiger",
+      "condition": "blurry",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "blurry, thermal_style",
+      "predicted_top1": "UNKNOWN WILDLIFE",
+      "id_status": "UNKNOWN / UNIDENTIFIED WILDLIFE",
+      "top1_correct": false,
+      "top5_correct": false,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "enhanced (gamma/CLAHE outperformed original)",
+      "inference_ms": 949.7
+    },
+    {
+      "ground_truth": "tiger",
+      "condition": "haze_fog_rain",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "daylight, haze_fog_rain",
+      "predicted_top1": "Tiger",
+      "id_status": "TIGER (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 911.7
+    },
+    {
+      "ground_truth": "zebra",
+      "condition": "day",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "daylight",
+      "predicted_top1": "Plains Zebra",
+      "id_status": "PLAINS ZEBRA (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original",
+      "inference_ms": 665.5
+    },
+    {
+      "ground_truth": "zebra",
+      "condition": "night_dark",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "low_light_night",
+      "predicted_top1": "Plains Zebra",
+      "id_status": "PLAINS ZEBRA (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 914.5
+    },
+    {
+      "ground_truth": "zebra",
+      "condition": "ir_monochrome",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "infrared_or_monochrome",
+      "predicted_top1": "Plains Zebra",
+      "id_status": "PLAINS ZEBRA (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original",
+      "inference_ms": 675.9
+    },
+    {
+      "ground_truth": "zebra",
+      "condition": "thermal_style",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "thermal_style",
+      "predicted_top1": "Plains Zebra",
+      "id_status": "PLAINS ZEBRA (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original",
+      "inference_ms": 660.6
+    },
+    {
+      "ground_truth": "zebra",
+      "condition": "blurry",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "daylight, blurry",
+      "predicted_top1": "Domestic Horse",
+      "id_status": "DOMESTIC HORSE (IDENTIFIED)",
+      "top1_correct": false,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 1019.7
+    },
+    {
+      "ground_truth": "zebra",
+      "condition": "haze_fog_rain",
+      "detected": true,
+      "detected_count": 1,
+      "lighting_tags": "daylight, haze_fog_rain",
+      "predicted_top1": "Plains Zebra",
+      "id_status": "PLAINS ZEBRA (IDENTIFIED)",
+      "top1_correct": true,
+      "top5_correct": true,
+      "model_used": "MDV6-yolov10-e (megadetector_v6.onnx) + SpeciesNet-v4.0.3b + CLIP-ViT-B/32-INT8",
+      "preprocessing": "original (retained over enhanced)",
+      "inference_ms": 952.3
     }
   ]
 }

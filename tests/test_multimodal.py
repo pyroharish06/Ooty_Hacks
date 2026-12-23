@@ -109,3 +109,30 @@ def test_elephant_photo_with_elephant_audio_matches():
     )
     res = compare_photo_and_audio_evidence(_photo(p_det), aud)
     assert res.status == EvidenceMatchStatus.MATCHING.value
+
+
+def test_tiger_photo_with_uncertain_mammal_audio_returns_possible_match():
+    p_det = [AnimalDetection(1, 0, "Tiger", 0.95, BoundingBox(10, 10, 200, 200))]
+    aud = _audio(
+        IdentificationStatus.UNKNOWN.value,
+        events=[SoundEvent("Wild animals [mammal:wildlife_other]", "biological", 0.0, 1.5, 0.55, "yamnet.onnx")],
+    )
+    res = compare_photo_and_audio_evidence(_photo(p_det), aud)
+    assert res.status == EvidenceMatchStatus.POSSIBLE_MATCH.value
+
+
+def test_timestamp_mismatch_downgrades_match_to_possible_match():
+    from multimodal.fusion import fuse_modalities
+
+    p_det = [AnimalDetection(1, 0, "African Elephant", 0.96, BoundingBox(10, 10, 200, 200))]
+    aud = _audio(
+        IdentificationStatus.UNKNOWN.value,
+        events=[SoundEvent("Elephant [mammal:elephant]", "biological", 0.0, 1.5, 0.80, "yamnet.onnx")],
+    )
+    res = fuse_modalities(
+        _photo(p_det),
+        aud,
+        metadata={"photo_timestamp": "2026-12-23T06:00:00Z", "audio_timestamp": "2026-12-23T09:00:00Z"},
+    )
+    assert res.status == EvidenceMatchStatus.POSSIBLE_MATCH.value
+    assert any("exceeds tolerance" in s.lower() for s in res.conflicting_signals)

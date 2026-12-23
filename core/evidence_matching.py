@@ -165,24 +165,32 @@ def compare_photo_and_audio_evidence(
         )
 
     # Case 4: Semantic group check (handles e.g. Elephant photo + Bird audio -> POSSIBLE NEARBY ANIMAL,
-    # and matching photo/audio groups -> MATCH / POSSIBLE MATCH)
+    # Tiger photo + uncertain mammal audio -> POSSIBLE MATCH, and matching photo/audio -> MATCH)
     def _photo_group(labels: List[str]) -> str:
         joined = " ".join(labels)
         if any(k in joined for k in ("elephant", "loxodonta", "elephas")):
             return "elephant"
-        if any(k in joined for k in ("lion", "tiger", "leopard", "jaguar", "cheetah", "panthera", "cat", "puma")):
+        if any(k in joined for k in ("lion", "tiger", "leopard", "jaguar", "cheetah", "panthera", "cat", "puma", "ocelot")):
             return "big_cat"
         if any(k in joined for k in ("bird", "eagle", "owl", "peacock", "peafowl", "parrot", "crow", "heron", "monal", "aves")):
             return "bird"
-        if any(k in joined for k in ("deer", "cervidae", "chital", "sambar", "elk")):
+        if any(k in joined for k in ("deer", "cervidae", "chital", "sambar", "elk", "mule deer")):
             return "deer"
-        if any(k in joined for k in ("wolf", "dog", "fox", "jackal", "canis")):
+        if any(k in joined for k in ("wolf", "dog", "fox", "jackal", "canis", "dhole")):
             return "canid"
+        if any(k in joined for k in ("zebra", "horse", "equus")):
+            return "equid"
+        if any(k in joined for k in ("bear", "ursus", "ursidae")):
+            return "bear"
         if any(k in joined for k in ("frog", "toad", "anura")):
             return "amphibian"
+        if any(k in joined for k in ("monitor", "lizard", "reptile", "snake", "varanus")):
+            return "reptile"
+        if any(k in joined for k in ("butterfly", "insect", "beetle", "bee", "cricket", "cicada")):
+            return "insect"
         return "other"
 
-    def _audio_groups(events) -> set:
+    def _audio_groups(events, cands) -> set:
         grps = set()
         for e in events:
             if e.category == "environmental_noise":
@@ -190,7 +198,7 @@ def compare_photo_and_audio_evidence(
             low = e.label.lower()
             if "elephant" in low:
                 grps.add("elephant")
-            elif any(k in low for k in ("roaring", "roar", "tiger", "lion", "big_cat")):
+            elif any(k in low for k in ("roaring", "roar", "tiger", "lion", "big_cat", "felid")):
                 grps.add("big_cat")
             elif any(k in low for k in ("bird", "owl", "eagle", "crow", "parrot", "peacock", "chirp", "tweet")):
                 grps.add("bird")
@@ -200,10 +208,18 @@ def compare_photo_and_audio_evidence(
                 grps.add("amphibian")
             elif any(k in low for k in ("cricket", "cicada", "bee", "insect", "buzz")):
                 grps.add("insect")
+            elif any(k in low for k in ("mammal", "wildlife_other", "carnivore", "growl", "general_animal")):
+                grps.add("uncertain_mammal")
+        for c in cands:
+            low = c.common_name.lower()
+            if any(k in low for k in ("mammal", "carnivore", "wildlife_other", "growl")):
+                grps.add("uncertain_mammal")
         return grps
 
+    mammal_groups = {"elephant", "big_cat", "deer", "canid", "equid", "bear"}
     p_grp = _photo_group(photo_labels + [c.common_name.lower() for c in photo.species_candidates[:2]])
-    a_grps = _audio_groups(audio.sound_events)
+    a_grps = _audio_groups(audio.sound_events, audio.species_candidates)
+
     if p_grp != "other" and a_grps:
         if p_grp in a_grps:
             return EvidenceComparison(
@@ -220,6 +236,22 @@ def compare_photo_and_audio_evidence(
                 missing_metadata=missing_meta,
                 limitations=limitations,
             )
+        if p_grp in mammal_groups and "uncertain_mammal" in a_grps:
+            return EvidenceComparison(
+                status=EvidenceMatchStatus.POSSIBLE_MATCH.value,
+                photo_summary=photo_summary,
+                audio_summary=audio_summary,
+                explanation=(
+                    f"Photograph indicates '{p_grp}' (a mammal) while audio contains an uncertain "
+                    f"mammal sound candidate ({sorted(a_grps)}). Broad compatibility cannot confirm "
+                    "that the photographed individual produced the sound — manual review needed."
+                ),
+                matching_signals=[f"Mammal photo group '{p_grp}' is broadly compatible with uncertain mammal audio."],
+                conflicting_signals=["Audio lacks species-level mammal confirmation."],
+                metadata_used=present_meta,
+                missing_metadata=missing_meta,
+                limitations=limitations,
+            )
         return EvidenceComparison(
             status=EvidenceMatchStatus.POSSIBLE_NEARBY_ANIMAL.value,
             photo_summary=photo_summary,
@@ -231,6 +263,23 @@ def compare_photo_and_audio_evidence(
             ),
             matching_signals=[],
             conflicting_signals=[f"Photo group '{p_grp}' differs from audio group(s) {sorted(a_grps)}."],
+            metadata_used=present_meta,
+            missing_metadata=missing_meta,
+            limitations=limitations,
+        )
+
+    # Case 4b: Uncertain/unidentified photo animal region + known bio audio group -> POSSIBLE NEARBY ANIMAL
+    if photo.detected_regions_count >= 1 and a_grps:
+        return EvidenceComparison(
+            status=EvidenceMatchStatus.POSSIBLE_NEARBY_ANIMAL.value,
+            photo_summary=photo_summary,
+            audio_summary=audio_summary,
+            explanation=(
+                f"Photograph contains {photo.detected_regions_count} unidentified/broad animal region(s), "
+                f"while audio detects {sorted(a_grps)}. Sound may come from the photographed subject or a nearby animal."
+            ),
+            matching_signals=[],
+            conflicting_signals=["Photo taxon unresolved; audio detects biological sound group."],
             metadata_used=present_meta,
             missing_metadata=missing_meta,
             limitations=limitations,

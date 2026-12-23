@@ -58,6 +58,6 @@ All vision and audio models run on **CPU-only ONNX Runtime** (`CPUExecutionProvi
 
 ## 6. Research Intelligence — Adaption Labs Responses API
 - **Endpoint:** `https://api.prod.adaptionlabs.ai/api/v1/responses`
-- **Default model:** `gemma-4-31b-it` (verified live HTTP 200 via `GET /api/v1/models`)
-- **Role:** 6 named research workflows interpreting structured model outputs, uncertainty, mismatches, authenticity warnings, and ecological references.
+- **Default model:** `gemma-4-31b-it` (verified live HTTP 200 via `/models`, `/responses`, `/chat/completions`, and multimodal `input_image`)
+- **Role:** 6 named research workflows (`WILDLIFE RESEARCHER`, `AUDIO INTERPRETER`, `EVIDENCE VERIFIER`, `MEDIA AUTHENTICITY ANALYST`, `ECOLOGICAL RESEARCHER`, `SCIENTIFIC REPORT GENERATOR`) interpreting structured model outputs + optional accepted image thumbnails without overriding local ONNX predictions.
 - **Fallback:** Zero-credit grounded local Markdown report whenever `ADAPTION_API_KEY` is missing or unreachable.

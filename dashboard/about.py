@@ -67,9 +67,12 @@ def render_about() -> None:
 
     st.subheader("Capability Status Summary")
     st.markdown(
-        """
-        - **Implemented & Verified:** ONNX Runtime CPU animal detection (`yolov8n.onnx` / `yolo11n.onnx`), conservative CLAHE/gamma enhancement, honest species candidate ranking, audio waveform/spectrogram/DSP analysis, multimodal evidence comparison, SQLite persistence, DBSCAN unknown pattern clustering, live GBIF Backbone lookup, Adaption AI integration with grounded fallback.
-        - **Experimental:** Image authenticity screening (metadata + flat-region/saturation cues; NOT forensic proof).
-        - **Optional / Not Bundled:** BioCLIP fine-grained visual species classifier, BirdNET neural bird-call classifier, YAMNet ONNX weights (hooked cleanly in `models/`).
+        f"""
+        - **Stage A Animal Detection:** `{md.model_name if md.available else det.model_name}` ({'READY' if (md.available or det_ready) else 'UNAVAILABLE'}) — individual bounding boxes, day/night/IR enhancement comparison, cross-class NMS.
+        - **Stage B Species Classification:** `Google SpeciesNet v4.0.3b` ({'READY — 2,498 taxa' if sn.available else 'UNAVAILABLE'}) + `CLIP ViT-B/32 INT8` ({'READY — 88 macro taxa' if clf.available else 'UNAVAILABLE'}) with hierarchical roll-up & open-set `UNKNOWN WILDLIFE` abstention.
+        - **Audio Analysis:** `YAMNet ONNX (AudioSet-521)` ({'READY' if settings.yamnet_model_path.exists() else 'LIMITED_DSP_ONLY'}) + SciPy STFT/Welch DSP & spectrograms. Optional `BirdNET` (`birdnetlib`): {'READY' if birdnet['available'] else 'NOT BUNDLED'}.
+        - **Pre-Pipeline Authenticity Gate:** 3-layer provenance/EXIF, 9-category visual-style comparison, and texture cues — stops `CARTOON_OR_ILLUSTRATION` before wildlife inference. Not forensic proof.
+        - **Adaption Labs AI & Offline Fallback:** Live Responses API (`{adapt['model']}`: {'CONFIGURED' if adapt['configured'] else 'UNCONFIGURED — offline grounded fallback active'}).
+        - **The Ghost Population (Offline):** 100% offline `CAL`/`BLIND` bias-correction and 30-unit field-verification optimizer over the 6 CSV datasets.
         """
     )

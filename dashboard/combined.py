@@ -46,57 +46,77 @@ def render_combined(storage: DatabaseStorage) -> None:
             photo_res = (
                 analyze_image(photo_file.name, photo_file.getvalue()) if photo_file else None
             )
-            audio_res = (
-                analyze_audio(audio_file.name, audio_file.getvalue()) if audio_file else None
-            )
-            meta = {
-                "photo_timestamp": photo_ts.strip() or None,
-                "audio_timestamp": audio_ts.strip() or None,
-                "habitat": habitat.strip() or None,
-            }
-            comparison = fuse_modalities(photo_res, audio_res, metadata=meta)
-            top_label = photo_res.detections[0].label if (photo_res and photo_res.detections) else ""
-            ecology = get_ecological_context(top_label) if top_label else None
-            report = generate_adaption_report(
-                photo=photo_res, audio=audio_res, comparison=comparison, ecology=ecology
-            )
+            if photo_res is not None and photo_res.model_status == "REJECTED_CARTOON":
+                st.session_state["last_combined"] = (photo_res, None, None, None)
+            else:
+                audio_res = (
+                    analyze_audio(audio_file.name, audio_file.getvalue()) if audio_file else None
+                )
+                meta = {
+                    "photo_timestamp": photo_ts.strip() or None,
+                    "audio_timestamp": audio_ts.strip() or None,
+                    "habitat": habitat.strip() or None,
+                }
+                comparison = fuse_modalities(photo_res, audio_res, metadata=meta)
+                top_label = photo_res.detections[0].label if (photo_res and photo_res.detections) else ""
+                top_sci = (
+                    photo_res.species_candidates[0].scientific_name
+                    if (photo_res and photo_res.species_candidates)
+                    else None
+                )
+                ecology = (
+                    get_ecological_context(top_label, scientific_name=top_sci)
+                    if (top_label and top_label != "UNKNOWN WILDLIFE")
+                    else None
+                )
+                report = generate_adaption_report(
+                    photo=photo_res, audio=audio_res, comparison=comparison, ecology=ecology
+                )
 
-        comb_id = generate_observation_id("CMB")
-        rec = ObservationRecord(
-            observation_id=comb_id,
-            created_at_utc=utc_now_iso(),
-            input_type=InputType.COMBINED.value,
-            file_name=f"{photo_file.name if photo_file else 'none'} + {audio_file.name if audio_file else 'none'}",
-            file_sha256=(photo_res.file_sha256[:16] if photo_res else "") + (audio_res.file_sha256[:16] if audio_res else ""),
-            identification_status=comparison.status,
-            detected_regions_count=photo_res.detected_regions_count if photo_res else 0,
-            primary_label=top_label or comparison.status,
-            authenticity_status=photo_res.authenticity.status if (photo_res and photo_res.authenticity) else "NOT SCREENED",
-            evidence_match_status=comparison.status,
-            is_unknown=comparison.status in ("UNKNOWN", "INSUFFICIENT EVIDENCE", "POSSIBLE NEARBY ANIMAL"),
-            is_verified_observation=False,
-            payload={
-                "photo": photo_res.to_dict() if photo_res else None,
-                "audio": audio_res.to_dict() if audio_res else None,
-                "comparison": comparison.to_dict(),
-            },
-        )
-        storage.save_observation(rec)
-        if comparison.status == "MISMATCH":
-            storage.create_alert(
-                category="Multimodal Mismatch",
-                message=f"{comb_id}: Photo and audio candidates disagree — review for nearby off-camera animal.",
-                severity=AlertSeverity.WARNING.value,
-                observation_id=comb_id,
-            )
+                comb_id = generate_observation_id("CMB")
+                rec = ObservationRecord(
+                    observation_id=comb_id,
+                    created_at_utc=utc_now_iso(),
+                    input_type=InputType.COMBINED.value,
+                    file_name=f"{photo_file.name if photo_file else 'none'} + {audio_file.name if audio_file else 'none'}",
+                    file_sha256=(photo_res.file_sha256[:16] if photo_res else "") + (audio_res.file_sha256[:16] if audio_res else ""),
+                    identification_status=comparison.status,
+                    detected_regions_count=photo_res.detected_regions_count if photo_res else 0,
+                    primary_label=top_label or comparison.status,
+                    authenticity_status=photo_res.authenticity.status if (photo_res and photo_res.authenticity) else "NOT SCREENED",
+                    evidence_match_status=comparison.status,
+                    is_unknown=comparison.status in ("UNKNOWN", "INSUFFICIENT EVIDENCE", "POSSIBLE NEARBY ANIMAL"),
+                    is_verified_observation=False,
+                    payload={
+                        "photo": photo_res.to_dict() if photo_res else None,
+                        "audio": audio_res.to_dict() if audio_res else None,
+                        "comparison": comparison.to_dict(),
+                    },
+                )
+                storage.save_observation(rec)
+                if comparison.status == "MISMATCH":
+                    storage.create_alert(
+                        category="Multimodal Mismatch",
+                        message=f"{comb_id}: Photo and audio candidates disagree — review for nearby off-camera animal.",
+                        severity=AlertSeverity.WARNING.value,
+                        observation_id=comb_id,
+                    )
 
-        st.session_state["last_combined"] = (photo_res, audio_res, comparison, report)
+                st.session_state["last_combined"] = (photo_res, audio_res, comparison, report)
 
     saved = st.session_state.get("last_combined")
     if not saved:
         return
 
     photo_res, audio_res, comparison, report = saved
+    if photo_res is not None and photo_res.model_status == "REJECTED_CARTOON":
+        from image.authenticity import CARTOON_REJECTION_MESSAGE
+
+        st.error(CARTOON_REJECTION_MESSAGE)
+        if photo_res.authenticity:
+            st.warning(f"**Reason:** {photo_res.authenticity.reason}")
+        return
+
     st.divider()
     st.subheader(f"Evidence Comparison Verdict: `{comparison.status}`")
     st.write(comparison.explanation)

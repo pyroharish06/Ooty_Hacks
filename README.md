@@ -143,19 +143,21 @@ PYTHONPATH=. python3 scripts/run_adversarial_eval.py
 
 | Suite | Result | Report / Details |
 |---|---|---|
-| **Pytest Regression & Unit Suite** | **`54 / 54 passed`** (`0` failures) | `tests/` (image, audio, multimodal, DB, Ghost Population, authenticity gate, adversarial) |
-| **Adversarial Stress-Test Harness** | **`10 / 10 passed`** | [`docs/ADVERSARIAL_EVAL_REPORT.json`](docs/ADVERSARIAL_EVAL_REPORT.json) |
-| **Stage A/B/C Vision Benchmark (`n=30`)** | **83.3% det. recall · 80.0% Top-5 · 53.3% Top-1** | [`docs/VALIDATION_REPORT.json`](docs/VALIDATION_REPORT.json) (`day` & `haze_fog_rain` 80% Top-1; `leopard` & `deer` 6/6) |
-| **Multi-Animal Counting** | Elephants `2/2` (`African Elephant: 2`); IR Lionesses `3/3` | [`docs/VALIDATION_REPORT.json`](docs/VALIDATION_REPORT.json) |
-| **Media Authenticity Gate** | `0 / 8` real-photo false rejections · `2 / 2` cartoon rejections | [`tests/test_authenticity_gate.py`](tests/test_authenticity_gate.py) (mock-verified detectors never called) |
+| **Pytest Regression & Unit Suite** | **`57 / 57 passed`** in `21.81s` (`0` failures) | `tests/` (image, audio, multimodal, DB, Ghost Population, authenticity gate, adversarial) |
+| **Five-Pillar Red-Team Lab** | **`27 / 27 passed`** (`100%`) | [`docs/ADVERSARIAL_EVAL_REPORT.json`](docs/ADVERSARIAL_EVAL_REPORT.json) (`PHOTO 10/10`, `AUTH 4/4`, `AUDIO 5/5`, `FUSION 3/3`, `SYSTEM 5/5`) |
+| **10-Taxon Vision Benchmark (`n=60`)** | **88.3% det. recall · 85.0% Top-5 · 70.0% Top-1** | [`docs/VALIDATION_REPORT.json`](docs/VALIDATION_REPORT.json) (`day` & `haze_fog_rain` 90.0% Top-1; `ir_monochrome` 100% det. recall) |
+| **Multi-Animal Counting** | Elephants **`2/2`** · IR Lionesses **`3/3`** · Composite **`6/6`** | `2 African Elephants + 1 Tiger + 3 Family Cervidae` (`6/6` exact); see [`EVALUATION_REPORT.md`](EVALUATION_REPORT.md) |
+| **Media Authenticity Gate** | `0 / 10` real-photo false rejections · `100%` cartoon stop | [`tests/test_authenticity_gate.py`](tests/test_authenticity_gate.py) (mock-verified detectors never called) |
 | **Ghost Population (CAL 5-fold `GroupKFold`)** | **ROC-AUC `0.9268` · Brier `0.1060` · F1 `0.8537`** | [`docs/ADAPTION_EXPERIMENTS.json`](docs/ADAPTION_EXPERIMENTS.json) (21 BLIND sites, `30/30` budget) |
-| **Adaption Labs Responses API** | **`HTTP 200` · Live verified (`gemma-4-31b-it`)** | `703` tokens on `EVIDENCE VERIFIER` smoke test |
+| **Adaption Labs Responses API (VLM)** | **`HTTP 200` · Multimodal `gemma-4-31b-it`** | `input_image` verified (`1,677` tokens on Tiger; `703` tokens on `EVIDENCE VERIFIER`) |
+| **CPU Resource Profile & UI Health** | **Peak RSS `836.7 MB` · `/_stcore/health` `ok`** | [`TEST_RESULTS.md`](TEST_RESULTS.md), [`MODEL_CARDS.md`](MODEL_CARDS.md), [`RUN_INSTRUCTIONS.md`](RUN_INSTRUCTIONS.md) |
 
 ---
 
 ## Known Limitations
 
 - **Authenticity screening** combines metadata/EXIF, 9-category CLIP style comparison, and texture cues—it is **not** forensic proof against metadata-stripped photorealistic AI images.
-- **Macro amphibians/insects** are outside vertebrate camera-trap detector training distributions (`MegaDetector V6` / `SpeciesNet`) and rely on full-image CLIP fallback.
-- **Severely occluded low-res crops** (e.g., partial flank in green IR night vision) can still be misclassified by SpeciesNet.
+- **Macro amphibians & insects** sit largely outside vertebrate camera-trap detector training (`MegaDetector V6` missed 5/6 `amphibian` condition variants) and rely on whole-image `CLIP-ViT-B/32 INT8` fallback.
+- **Severely blurred or occluded IR crops** can degrade per-crop classification confidence even when localization counts are exact (`blurry` Top-1: `30.0%`; IR rear flank on occluded lioness misclassified as `Asian Elephant`).
 - **BirdNET** bird-species-level audio model is optional and not bundled; `YAMNet ONNX` provides general AudioSet-521 sound events.
+

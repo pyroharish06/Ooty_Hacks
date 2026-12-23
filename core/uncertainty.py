@@ -16,11 +16,12 @@ def build_image_uncertainty_explanation(
 ) -> str:
     parts: List[str] = []
     if detected_count == 0:
-        parts.append(
-            "No animal region passed the detector confidence threshold. The subject may be "
-            "camouflaged, very small, out of COCO training categories (e.g., many reptiles, "
-            "amphibians, or insects), or outside the frame."
+        domain_note = (
+            "camouflaged, very small, macro/invertebrate/amphibian outside camera-trap training categories, or outside the frame."
+            if specialist_available
+            else "camouflaged, very small, out of COCO training categories (e.g., many reptiles, amphibians, or insects), or outside the frame."
         )
+        parts.append(f"No animal region passed the detector confidence threshold. The subject may be {domain_note}")
     else:
         if not specialist_available:
             parts.append(
@@ -30,8 +31,8 @@ def build_image_uncertainty_explanation(
             )
         elif top_score is not None and top_score < 0.65:
             parts.append(
-                f"Top score ({top_score:.2f}) is below the reliability threshold for "
-                "automated species assignment."
+                f"Detector score ({top_score:.2f}) indicates partial occlusion, low contrast, or small subject; "
+                "treat identification with caution."
             )
 
     if quality:

@@ -103,16 +103,26 @@ def render_photo(storage: DatabaseStorage) -> None:
 
     if not uploaded:
         st.info(
-            "Ready for analysis — upload any wildlife photograph above to run multi-animal "
-            "detection, 88-taxon zero-shot candidate ranking, honest uncertainty screening, "
-            "image authenticity checks, and ecological context lookup."
+            "Ready for analysis — upload any wildlife photograph above to run pre-detection "
+            "Media Authenticity screening, MegaDetector V6 localization, Google SpeciesNet v4.0.3b "
+            "(2,498 taxa) + 88-taxon CLIP macro classification, and ecological context lookup."
         )
         return
 
     file_bytes = uploaded.getvalue()
     if st.button("Analyze Photo", type="primary", use_container_width=True):
-        lat = float(lat_raw) if lat_raw.strip() else None
-        lon = float(lon_raw) if lon_raw.strip() else None
+        lat = None
+        lon = None
+        if lat_raw.strip():
+            try:
+                lat = float(lat_raw.strip())
+            except ValueError:
+                st.warning(f"Ignored invalid latitude '{lat_raw.strip()}'; numeric value expected.")
+        if lon_raw.strip():
+            try:
+                lon = float(lon_raw.strip())
+            except ValueError:
+                st.warning(f"Ignored invalid longitude '{lon_raw.strip()}'; numeric value expected.")
         meta = {"habitat": habitat.strip() or None, "has_gps": lat is not None and lon is not None}
 
         dup = storage.find_duplicate_by_hash(
@@ -137,8 +147,19 @@ def render_photo(storage: DatabaseStorage) -> None:
             st.session_state["last_photo_ecology"] = None
             st.session_state["last_photo_report"] = None
         else:
-            top_label = result.detections[0].label if result.detections else ""
-            ecology = get_ecological_context(top_label) if top_label else None
+            top_label = result.detections[0].label if result.detections else (
+                result.species_candidates[0].common_name if result.species_candidates else ""
+            )
+            top_sci = (
+                result.species_candidates[0].scientific_name
+                if result.species_candidates
+                else None
+            )
+            ecology = (
+                get_ecological_context(top_label, scientific_name=top_sci)
+                if (top_label and top_label != "UNKNOWN WILDLIFE")
+                else None
+            )
             report = generate_adaption_report(photo=result, ecology=ecology)
             _save_photo_record(
                 storage,
